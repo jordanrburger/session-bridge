@@ -1,6 +1,7 @@
 """Exercise the public CLI with isolated configuration and ledger paths."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -34,6 +35,27 @@ def test_doctor_json_reports_isolated_storage(tmp_home, capsys):
     report = json.loads(capsys.readouterr().out)
     assert Path(report["home"]) == home
     assert Path(report["storage"]["data_dir"]) == tmp_home["data_dir"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX permission bits required")
+@pytest.mark.parametrize("as_json", [False, True], ids=["text", "json"])
+@pytest.mark.parametrize("mode, permissions_ok", [(0o755, False), (0o700, True)])
+def test_doctor_exit_status_reports_storage_permissions(tmp_home, capsys, mode, permissions_ok, as_json):
+    storage = tmp_home["data_dir"]
+    storage.mkdir(parents=True)
+    storage.chmod(mode)
+
+    args = ["doctor", "--home", str(tmp_home["home"])]
+    if as_json:
+        args.append("--json")
+    status = cli.main(args)
+    output = capsys.readouterr().out
+
+    assert status == (0 if permissions_ok else 1)
+    if as_json:
+        assert json.loads(output)["storage"]["permissions_ok"] is permissions_ok
+    else:
+        assert f"perms_ok={permissions_ok}" in output
 
 
 @pytest.mark.parametrize("command", ["watchers", "ledger-list"])
