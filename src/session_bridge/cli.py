@@ -304,7 +304,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(res, indent=2))
         else:
             _print_doctor_summary(res)
-        return 0
+        return 0 if res["storage"]["permissions_ok"] else 1
     if ns.cmd == "uninstall":
         res = installer.uninstall(
             home=ns.home,
