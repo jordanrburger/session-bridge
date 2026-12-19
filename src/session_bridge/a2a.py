@@ -49,6 +49,12 @@ def validate_bind(host: str, auth_token: str) -> None:
         )
 
 
+def validate_port(port: int) -> None:
+    """Allow port zero so the OS can choose an available port."""
+    if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
+        raise ValueError("A2A port must be an integer between 0 and 65535.")
+
+
 def _bridge_status_to_a2a(status: str, next_step: str = "") -> str:
     if (next_step or "").strip().startswith("[canceled]"):
         return "canceled"
@@ -511,6 +517,7 @@ def make_a2a_server(
     home: Optional[Path] = None,
 ) -> ThreadingHTTPServer:
     validate_bind(host, auth_token)
+    validate_port(port)
     display_host = "127.0.0.1" if host in ("0.0.0.0", "::") else host
     service = A2AService(
         base_url=f"http://{display_host}:{port}",

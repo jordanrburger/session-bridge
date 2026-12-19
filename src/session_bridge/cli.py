@@ -12,6 +12,18 @@ from . import __version__, a2a, dispatcher, hook, installer, ledger, mcp_server,
 from .adapters import antigravity, claude, codex, gemini
 
 
+def _a2a_port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected an integer") from exc
+    try:
+        a2a.validate_port(port)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+    return port
+
+
 def _print_install_summary(res: Dict[str, Any]) -> None:
     prefix = "[dry-run] " if res.get("dry_run") else ""
     print(f"{prefix}session-bridge v{res['version']} installer (home={res['home']})")
@@ -291,7 +303,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_a2a_s = sub.add_parser("a2a-serve", help="Run experimental A2A HTTP/JSON-RPC + SSE gateway.")
     p_a2a_s.add_argument("--host", default="127.0.0.1")
-    p_a2a_s.add_argument("--port", type=int, default=8765)
+    p_a2a_s.add_argument("--port", type=_a2a_port, default=8765)
     p_a2a_s.add_argument("--auth-token", default="", help="Bearer token (or set SESSION_BRIDGE_A2A_TOKEN).")
     p_a2a_s.add_argument("--stream-timeout", type=float, default=300.0)
     p_a2a_s.add_argument("--allow-wake", action="store_true", help="Allow A2A clients to trigger wake_peer.")

@@ -10,10 +10,35 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, Dict, List
+from unittest.mock import patch
 
 import pytest
 
-from session_bridge import a2a, ledger, wake
+from session_bridge import a2a, cli, ledger, wake
+
+
+@pytest.mark.parametrize("port", [-1, 65536, 99999, True, 1.5, "8765"])
+def test_invalid_port_is_rejected_before_binding(port) -> None:
+    with patch.object(a2a, "ThreadingHTTPServer") as server:
+        with pytest.raises(ValueError, match="port.*0.*65535"):
+            a2a.make_a2a_server(port=port)
+        server.assert_not_called()
+
+
+@pytest.mark.parametrize("port", [0, 65535])
+def test_port_boundaries_reach_server(port: int) -> None:
+    with patch.object(a2a, "ThreadingHTTPServer") as server:
+        a2a.make_a2a_server(port=port)
+        assert server.call_args.args[0] == ("127.0.0.1", port)
+
+
+@pytest.mark.parametrize("value", ["-1", "99999", "abc"])
+def test_cli_reports_invalid_port(value: str, capsys) -> None:
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["a2a-serve", "--port", value])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert "--port" in err and "integer" in err
 
 
 def test_agent_card_and_auth_guards(tmp_home) -> None:
