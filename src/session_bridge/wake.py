@@ -464,6 +464,9 @@ def wake_peer(
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Wake an Antigravity or Claude Code peer using the safest mechanism for its surface."""
+    if timeout_seconds < 1:
+        raise ValueError("timeout_seconds must be >= 1")
+
     clean_mode = (mode or "auto").strip().lower()
     if clean_mode not in VALID_WAKE_MODES:
         raise ValueError(f"mode must be one of {VALID_WAKE_MODES}, got {mode!r}")
@@ -650,8 +653,7 @@ def wake_peer(
 
     if model.strip():
         cmd.extend(["--model", model.strip()])
-    if timeout_seconds > 0:
-        cmd.extend(["--print-timeout", f"{int(timeout_seconds)}s"])
+    cmd.extend(["--print-timeout", f"{int(timeout_seconds)}s"])
 
     dirs_to_add: List[str] = []
     if workspace.strip():

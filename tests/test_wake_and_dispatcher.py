@@ -57,6 +57,20 @@ def test_send_message_reports_surface_and_wake_options(tmp_home) -> None:
     assert any("--mode resume" in opt for opt in res_cli["wake_options"])
 
 
+@pytest.mark.parametrize("timeout", [-5, 0])
+def test_wake_rejects_nonpositive_timeout_before_ledger_access(tmp_home, timeout) -> None:
+    with pytest.raises(ValueError, match="timeout_seconds must be >= 1"):
+        wake.wake_peer(
+            target="antigravity",
+            mode="spawn",
+            timeout_seconds=timeout,
+            dry_run=True,
+            home=tmp_home["home"],
+            data_dir=tmp_home["data_dir"],
+        )
+    assert not tmp_home["data_dir"].exists()
+
+
 def test_wake_peer_modes_and_loop_guard(tmp_home, monkeypatch) -> None:
     home = tmp_home["home"]
     data_dir = tmp_home["data_dir"]
@@ -80,6 +94,7 @@ def test_wake_peer_modes_and_loop_guard(tmp_home, monkeypatch) -> None:
 
     # 2. Auto on App without dispatcher chooses spawn (never --conversation)
     dry_spawn = wake.wake_peer(
+        timeout_seconds=1,
         target="app11111",
         mode="auto",
         blind=True,
@@ -91,6 +106,8 @@ def test_wake_peer_modes_and_loop_guard(tmp_home, monkeypatch) -> None:
     )
     assert dry_spawn["status"] == "dry_run"
     assert dry_spawn["mode"] == "spawn"
+    cmd = dry_spawn["command"]
+    assert cmd[cmd.index("--print-timeout") + 1] == "1s"
     assert "--conversation" not in dry_spawn["command"]
     assert "--print" in dry_spawn["command"]
     assert "BLIND MODE ENABLED" in dry_spawn["prompt"]
