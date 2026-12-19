@@ -48,6 +48,8 @@ def pid_alive(pid: Optional[int]) -> bool:
 
 
 def truncate(text: str, limit: int) -> str:
+    if limit <= 0:
+        return ""
     if len(text) <= limit:
         return text
     return text[: max(0, limit - 25)] + f"\n... [truncated {len(text) - limit} chars]"
@@ -87,6 +89,8 @@ def summarize_tool_call(name: str, args: Any) -> str:
 
 
 def format_turns(turns: List[Dict[str, Any]], max_chars: int, per_turn_cap: int = 3000) -> str:
+    if max_chars <= 0:
+        return ""
     blocks: List[str] = []
     for idx, tr in enumerate(turns):
         role = tr["role"].upper()

@@ -9,7 +9,7 @@ from conftest import (
     seed_gemini_sessions,
 )
 
-from session_bridge.adapters import antigravity, claude, codex, gemini
+from session_bridge.adapters import antigravity, claude, codex, format_turns, gemini, truncate
 
 
 def test_claude_adapter(tmp_home) -> None:
@@ -93,3 +93,47 @@ def test_gemini_adapter_json_and_jsonl(tmp_home) -> None:
 
     hits = gemini.search_gemini_sessions("cache TTL", home=home)["hits"]
     assert len(hits) == 1
+
+
+def test_truncate_non_positive_limit() -> None:
+    assert truncate("hello", 0) == ""
+    assert truncate("hello", -1) == ""
+    assert truncate("hello", -5) == ""
+    assert truncate("", 0) == ""
+    assert truncate("", -1) == ""
+
+
+def test_truncate_small_positive_and_boundary_limits() -> None:
+    assert truncate("hello", 1) == "\n... [truncated 4 chars]"
+    assert truncate("hello", 4) == "\n... [truncated 1 chars]"
+    assert truncate("hello", 5) == "hello"
+    assert truncate("hello", 10) == "hello"
+    assert truncate("a" * 50, 30) == "a" * 5 + "\n... [truncated 20 chars]"
+
+
+def test_format_turns_non_positive_max_chars() -> None:
+    turns = [{"role": "user", "text": "hello world", "timestamp": "2026-01-01T12:00:00Z"}]
+    assert format_turns(turns, max_chars=0) == ""
+    assert format_turns(turns, max_chars=-1) == ""
+    assert format_turns(turns, max_chars=-5) == ""
+    assert format_turns([], max_chars=0) == ""
+
+
+def test_format_turns_small_positive_max_chars() -> None:
+    turns = [{"role": "user", "text": "hello world", "timestamp": "2026-01-01T12:00:00Z"}]
+    expected = "--- [0] USER (12:00:00) ---\nhello world"
+    assert format_turns(turns, max_chars=1) == (
+        f"[... omitted earlier {len(expected) - 1} chars to fit max_chars=1 ...]\n\nd"
+    )
+    assert format_turns(turns, max_chars=5) == (
+        f"[... omitted earlier {len(expected) - 5} chars to fit max_chars=5 ...]\n\nworld"
+    )
+    assert format_turns(turns, max_chars=len(expected)) == expected
+    assert format_turns(turns, max_chars=100) == expected
+
+
+def test_format_turns_non_positive_per_turn_cap() -> None:
+    turns = [{"role": "user", "text": "hello world", "timestamp": "2026-01-01T12:00:00Z"}]
+    result = format_turns(turns, max_chars=100, per_turn_cap=-5)
+    assert "hello world" not in result
+    assert "truncated" not in result

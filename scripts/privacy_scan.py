@@ -100,7 +100,7 @@ def scan_working_tree(root: Path, patterns: Sequence[Tuple[str, Pattern[str]]]) 
 
 def scan_git_history(root: Path, patterns: Sequence[Tuple[str, Pattern[str]]]) -> List[str]:
     proc = subprocess.run(
-        ["git", "-C", str(root), "log", "-p", "--all", "--no-color"],
+        ["git", "-C", str(root), "log", "-p", "--all", "--no-color", "--format=format:commit %H%n%B"],
         capture_output=True,
         text=True,
         encoding="utf-8",
