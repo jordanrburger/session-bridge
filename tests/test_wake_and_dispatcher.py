@@ -120,6 +120,37 @@ def test_wake_peer_modes_and_loop_guard(tmp_home, monkeypatch) -> None:
     assert blocked["status"] == "blocked_by_wake_depth"
 
 
+@pytest.mark.parametrize(
+    "option, value",
+    [
+        ("max_dispatches_per_hour", 0),
+        ("max_dispatches_per_hour", -1),
+        ("poll_interval", 0),
+        ("poll_interval", -0.5),
+        ("poll_interval", float("nan")),
+        ("poll_interval", float("inf")),
+        ("min_interval_seconds", -0.5),
+        ("min_interval_seconds", float("nan")),
+        ("min_interval_seconds", float("inf")),
+        ("timeout_seconds", 0),
+        ("timeout_seconds", -1),
+    ],
+)
+def test_dispatcher_rejects_invalid_bounds_before_setup(tmp_home, monkeypatch, option, value) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_LS_ADDRESS", raising=False)
+    with pytest.raises(ValueError, match=option):
+        dispatcher.run_dispatcher(data_dir=tmp_home["data_dir"], **{option: value})
+    assert not tmp_home["data_dir"].exists()
+
+
+def test_dispatcher_accepts_boundary_values(monkeypatch) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_LS_ADDRESS", raising=False)
+    with pytest.raises(ValueError, match="ANTIGRAVITY_LS_ADDRESS"):
+        dispatcher.run_dispatcher(
+            max_dispatches_per_hour=1, poll_interval=0.1, min_interval_seconds=0, timeout_seconds=1
+        )
+
+
 def test_dispatcher_conversation_service_and_secret_hygiene(tmp_home, monkeypatch) -> None:
     home = tmp_home["home"]
     data_dir = tmp_home["data_dir"]

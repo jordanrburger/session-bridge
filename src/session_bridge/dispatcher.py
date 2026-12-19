@@ -9,6 +9,7 @@ persisted to SQLite, LEDGER.md, or any file on disk.
 from __future__ import annotations
 
 import json
+import math
 import os
 import signal
 import time
@@ -113,6 +114,15 @@ def run_dispatcher(
     home: Optional[Path] = None,
 ) -> Dict[str, Any]:
     """Poll ``antigravity-dispatcher`` and create visible Antigravity App conversations."""
+    if max_dispatches_per_hour <= 0:
+        raise ValueError("max_dispatches_per_hour must be > 0")
+    if not math.isfinite(poll_interval) or poll_interval <= 0:
+        raise ValueError("poll_interval must be finite and > 0")
+    if not math.isfinite(min_interval_seconds) or min_interval_seconds < 0:
+        raise ValueError("min_interval_seconds must be finite and >= 0")
+    if timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be > 0")
+
     ls_address = _validate_ls_address(os.environ.get("ANTIGRAVITY_LS_ADDRESS", ""))
     csrf_token = (os.environ.get("ANTIGRAVITY_CSRF_TOKEN") or "").strip()
     if not csrf_token:
