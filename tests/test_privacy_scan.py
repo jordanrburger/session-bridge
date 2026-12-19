@@ -63,6 +63,7 @@ def test_deny_matches_case_insensitively(tmp_path: Path) -> None:
 
 def test_git_history_ignores_author_header_but_scans_message_and_diff(tmp_path: Path) -> None:
     author_email = "contrib@" + "mail.invalid"
+    coauthor_email = "coauthor@" + "mail.invalid"
     leak_email = "leaked@" + "mail.invalid"
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -77,9 +78,10 @@ def test_git_history_ignores_author_header_but_scans_message_and_diff(tmp_path: 
     subprocess.run(["git", "-C", str(repo), "init"], env=git_env, check=True, capture_output=True)
     (repo / "notes.txt").write_text("Clean commit content\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(repo), "add", "notes.txt"], env=git_env, check=True, capture_output=True)
-    subprocess.run(["git", "-C", str(repo), "commit", "-m", "Clean commit"], env=git_env, check=True, capture_output=True)
+    commit_msg = f"Clean commit\n\nCo-authored-by: Coauthor <{coauthor_email}>"
+    subprocess.run(["git", "-C", str(repo), "commit", "-m", commit_msg], env=git_env, check=True, capture_output=True)
 
-    # Author/committer header email alone must NOT fail --git-history.
+    # Author/committer header email and standard attribution trailers must NOT fail --git-history.
     clean_res = subprocess.run(
         [sys.executable, str(SCANNER), "--root", str(repo), "--git-history"],
         env=git_env,

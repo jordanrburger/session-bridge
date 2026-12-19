@@ -34,6 +34,11 @@ ALLOWED_EMAIL_DOMAINS = (
 )
 ALLOWED_EMAIL_PREFIXES = ("noreply@",)
 
+GIT_TRAILER_RE = re.compile(
+    r"^(?:Co-authored-by|Signed-off-by|Reviewed-by|Acked-by):\s+.*<[^>\s]+@[^>\s]+>\s*$",
+    re.IGNORECASE,
+)
+
 
 def _is_allowed_match(rule: str, match_text: str) -> bool:
     low = match_text.lower()
@@ -109,7 +114,11 @@ def scan_git_history(root: Path, patterns: Sequence[Tuple[str, Pattern[str]]]) -
     )
     if proc.returncode != 0:
         return [f"git-history: failed to read git log: {proc.stderr.strip()}"]
-    return _scan_text("git-history", proc.stdout, patterns)
+    filtered_stdout = "\n".join(
+        "" if GIT_TRAILER_RE.match(line) else line
+        for line in proc.stdout.splitlines()
+    )
+    return _scan_text("git-history", filtered_stdout, patterns)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
