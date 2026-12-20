@@ -114,3 +114,30 @@ def test_cli_ack_messages(tmp_home, capsys):
     assert by_id[m1["message_id"]]["acked_by"] == "cli:test"
     assert by_id[m1["message_id"]]["acked_at"] is not None
     assert by_id[m2["message_id"]]["acked_at"] is None
+
+
+@pytest.mark.parametrize("args, flag", [
+    (["budget", "--agent", "claude", "bogus"], "--agent"),
+    (["report-limit", "claude", "--reset-in", "0"], "--reset-in"),
+    (["report-limit", "claude", "--reset-in", "inf"], "--reset-in"),
+    (["report-limit", "claude", "--window-left", "101"], "--window-left"),
+    (["report-limit", "claude", "--weekly-left", "nan"], "--weekly-left"),
+    (["route", "--min-headroom", "-5"], "--min-headroom"),
+    (["route", "--min-headroom", "nan"], "--min-headroom"),
+])
+def test_invalid_quota_arguments(tmp_home, capsys, args, flag):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(args)
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert f"error: argument {flag}" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_quota_parser_accepts_boundaries_and_normalizes_agents():
+    parser = cli.build_parser()
+    assert parser.parse_args(["budget", "--agent", " Claude ", "CODEX"]).agent == ["claude", "codex"]
+    ns = parser.parse_args(["report-limit", "claude", "--reset-in", "0.1", "--window-left", "0", "--weekly-left", "100"])
+    assert (ns.reset_in, ns.window_left, ns.weekly_left) == (0.1, 0, 100)
+    assert parser.parse_args(["route", "--min-headroom", "0"]).min_headroom == 0

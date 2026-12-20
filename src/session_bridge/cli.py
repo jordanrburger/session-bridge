@@ -4,12 +4,27 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import __version__, a2a, dispatcher, hook, installer, ledger, mcp_server, quota, wake
 from .adapters import antigravity, claude, codex, gemini
+
+
+def _positive_seconds(value: str) -> float:
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError("expected a finite number greater than 0")
+    return seconds
+
+
+def _percentage(value: str) -> float:
+    percent = float(value)
+    if not 0 <= percent <= 100:
+        raise argparse.ArgumentTypeError("expected a percentage between 0 and 100")
+    return percent
 
 
 def _a2a_port(value: str) -> int:
@@ -329,17 +344,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_st.add_argument("--json", action="store_true", help="Output JSON.")
 
     p_bg = sub.add_parser("budget", help="Show unified quota/cooldown telemetry across coding CLIs.")
-    p_bg.add_argument("--agent", nargs="*", help="Filter to specific agents (claude, antigravity, codex, gemini).")
+    p_bg.add_argument(
+        "--agent", nargs="*", type=lambda name: name.strip().lower(),
+        choices=quota.SUPPORTED_AGENTS, help="Filter to specific agents.",
+    )
     p_bg.add_argument("--home", type=Path, default=None, help="Override home directory.")
     p_bg.add_argument("--no-live-cli", action="store_true", help="Skip live CLI probes (e.g. agy usage --json).")
     p_bg.add_argument("--json", action="store_true", help="Output JSON.")
 
     p_rl = sub.add_parser("report-limit", help="Record or clear a rate-limit cooldown for an agent.")
     p_rl.add_argument("agent", choices=list(quota.SUPPORTED_AGENTS))
-    p_rl.add_argument("--reset-in", type=float, default=None, help="Seconds until limit resets.")
+    p_rl.add_argument("--reset-in", type=_positive_seconds, default=None, help="Seconds until limit resets.")
     p_rl.add_argument("--resets-at", default=None, help="ISO-8601 or UTC epoch reset timestamp.")
-    p_rl.add_argument("--window-left", type=float, default=None, help="Remaining 5h/daily window percent (0-100).")
-    p_rl.add_argument("--weekly-left", type=float, default=None, help="Remaining weekly window percent (0-100).")
+    p_rl.add_argument("--window-left", type=_percentage, default=None, help="Remaining 5h/daily window percent (0-100).")
+    p_rl.add_argument("--weekly-left", type=_percentage, default=None, help="Remaining weekly window percent (0-100).")
     p_rl.add_argument("--note", default="", help="Optional context note.")
     p_rl.add_argument("--clear", action="store_true", help="Clear stored quota/cooldown row for this agent.")
     p_rl.add_argument("--json", action="store_true", help="Output JSON.")
@@ -348,7 +366,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rt.add_argument("--policy", default="most_headroom", choices=list(quota.VALID_ROUTING_POLICIES))
     p_rt.add_argument("--exclude", nargs="*", default=[], help="Agents to exclude from ranking.")
     p_rt.add_argument("--priority", default="", help="Comma-separated agent priority override.")
-    p_rt.add_argument("--min-headroom", type=float, default=None, help="Minimum preferred remaining percent.")
+    p_rt.add_argument("--min-headroom", type=_percentage, default=None, help="Minimum preferred remaining percent.")
     p_rt.add_argument("--home", type=Path, default=None, help="Override home directory.")
     p_rt.add_argument("--no-live-cli", action="store_true", help="Skip live CLI probes.")
     p_rt.add_argument("--json", action="store_true", help="Output JSON.")
