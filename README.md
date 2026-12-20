@@ -44,6 +44,8 @@ session-bridge install
 session-bridge doctor
 ```
 
+For a safe walkthrough of task handoff and quota routing with disposable storage, see [the dry-run demos](docs/examples/README.md).
+
 Useful flags:
 
 ```bash
