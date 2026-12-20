@@ -150,6 +150,10 @@ session-bridge ack 1 2 --by claude:def67890
 session-bridge watchers
 ```
 
+By default, `session-bridge route` exits with status 0 even when no agent is eligible.
+Use `session-bridge route --fail-if-none` to exit with status 1 in that case.
+The command still prints the routing decision, including when you use `--json`.
+
 ## Experimental A2A Support
 
 1. **Inbound A2A Gateway (`a2a-serve`)** — expose `bridge.db` as an **Agent2Agent (A2A)** endpoint (`/.well-known/agent-card.json` + JSON-RPC `message/send`, `message/stream` SSE, `tasks/get`, `tasks/cancel`, `tasks/list`) using pure Python stdlib:

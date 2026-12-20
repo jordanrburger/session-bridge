@@ -351,6 +351,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rt.add_argument("--min-headroom", type=float, default=None, help="Minimum preferred remaining percent.")
     p_rt.add_argument("--home", type=Path, default=None, help="Override home directory.")
     p_rt.add_argument("--no-live-cli", action="store_true", help="Skip live CLI probes.")
+    p_rt.add_argument("--fail-if-none", action="store_true", help="Exit with status 1 if no agent is selected.")
     p_rt.add_argument("--json", action="store_true", help="Output JSON.")
 
     p_wk = sub.add_parser("wake", help="Wake a peer (claude, antigravity, codex, gemini, or auto) with optional failover.")
@@ -602,6 +603,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(json.dumps(res, indent=2))
         else:
             _print_route_summary(res)
+        if ns.fail_if_none and res["selected"] is None:
+            return 1
     elif ns.cmd == "wake":
         res = wake.wake_peer(
             target=ns.target,

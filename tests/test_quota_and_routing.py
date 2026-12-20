@@ -468,6 +468,26 @@ def test_wake_auto_midflight_rate_limit_failover(tmp_home, monkeypatch) -> None:
     assert tasks[0]["ball_with"] == "claude"
 
 
+@pytest.mark.parametrize("as_json", [False, True])
+@pytest.mark.parametrize("fail_if_none", [False, True])
+@pytest.mark.parametrize("eligible", [False, True])
+def test_route_exit_status(tmp_home, capsys, monkeypatch, as_json, fail_if_none, eligible) -> None:
+    monkeypatch.setattr(quota, "resolve_agent_binary", lambda agent, override=None: f"{agent}-bin")
+    excluded = [agent for agent in quota.SUPPORTED_AGENTS if not eligible or agent != "codex"]
+    args = ["route", "--home", str(tmp_home["home"]), "--no-live-cli", "--exclude", *excluded]
+    if as_json:
+        args.append("--json")
+    if fail_if_none:
+        args.append("--fail-if-none")
+
+    assert cli.main(args) == (1 if fail_if_none and not eligible else 0)
+    out = capsys.readouterr().out
+    if as_json:
+        assert json.loads(out)["selected"] == ("codex" if eligible else None)
+    else:
+        assert ("selected=codex" if eligible else "selected=(none)") in out
+
+
 def test_cli_budget_report_limit_route_and_mcp_tools(tmp_home, capsys, monkeypatch) -> None:
     home = tmp_home["home"]
     data_dir = tmp_home["data_dir"]
