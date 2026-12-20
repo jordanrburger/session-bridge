@@ -764,6 +764,10 @@ def send_a2a_message(
     auth_token: str = "",
     timeout: float = 30.0,
 ) -> Dict[str, Any]:
+    if kind not in ledger.VALID_MESSAGE_KINDS:
+        raise ValueError(f"kind must be one of {ledger.VALID_MESSAGE_KINDS}, got {kind!r}")
+    if wake_mode not in wake.VALID_WAKE_MODES:
+        raise ValueError(f"wake_mode must be one of {wake.VALID_WAKE_MODES}, got {wake_mode!r}")
     clean = _validate_a2a_url(base_url)
     data_payload: Dict[str, Any] = {}
     if isinstance(extra_data, dict):
