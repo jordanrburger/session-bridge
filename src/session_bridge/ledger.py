@@ -278,9 +278,11 @@ def upsert_task(
     if ball_with is not None and ball_with not in allowed_ball:
         raise ValueError(f"ball_with must be one of {allowed_ball}, got {ball_with!r}")
 
-    now = _now_iso()
     conn, base, db_path, ledger_md_path = _connect(data_dir)
     try:
+        # Reserve the writer before reading fields omitted from this partial update.
+        conn.execute("BEGIN IMMEDIATE")
+        now = _now_iso()
         existing_row = conn.execute("SELECT * FROM tasks WHERE slug = ?", (clean_slug,)).fetchone()
         existing = dict(existing_row) if existing_row else {}
         merged = {

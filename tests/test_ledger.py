@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sqlite3
 import stat
 import threading
 import time
@@ -377,3 +378,45 @@ def test_bridge_status_groups_tasks_and_unread_scopes(tmp_home) -> None:
     assert [m["subject"] for m in st["unread_messages"]["direct"]] == ["Direct"]
     assert [m["subject"] for m in st["unread_messages"]["workspace_scoped"]] == ["Repo scoped"]
     assert [m["subject"] for m in st["unread_messages"]["unscoped_broadcasts"]] == ["Broadcast"]
+
+
+def test_task_update_preserves_concurrent_summary(tmp_home, monkeypatch):
+    data_dir = tmp_home["data_dir"]
+    ledger.upsert_task("handoff", summary="original", data_dir=data_dir)
+    connect = ledger._connect
+    other, *_ = connect(data_dir)
+    other.execute("PRAGMA busy_timeout=0")
+    attempts = []
+
+    def update_summary():
+        other.execute("UPDATE tasks SET summary = 'reviewed' WHERE slug = 'handoff'")
+        other.commit()
+
+    def before_write(sql):
+        # Schedule another writer after the read, just before the upsert executes.
+        if sql.strip().startswith("INSERT INTO tasks"):
+            try:
+                update_summary()
+                attempts.append("committed")
+            except sqlite3.OperationalError as exc:
+                other.rollback()
+                attempts.append(str(exc))
+
+    def traced_connect(path):
+        result = connect(path)
+        result[0].set_trace_callback(before_write)
+        return result
+
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(ledger, "_connect", traced_connect)
+            ledger.upsert_task("handoff", next_step="publish", data_dir=data_dir)
+        assert attempts in (["committed"], ["database is locked"])
+        if attempts == ["database is locked"]:
+            update_summary()
+    finally:
+        other.close()
+
+    task = ledger.list_tasks(slug="handoff", data_dir=data_dir)["tasks"][0]
+    assert task["next_step"] == "publish"
+    assert task["summary"] == "reviewed"
