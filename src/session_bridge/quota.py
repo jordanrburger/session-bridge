@@ -1157,7 +1157,12 @@ def _resolve_priority_order(priority_order: Optional[Sequence[str]]) -> List[str
             raw_items = [x.strip().lower() for x in env_val.split(",") if x.strip()]
     out: List[str] = []
     for item in raw_items:
-        if item in SUPPORTED_AGENTS and item not in out:
+        if item not in SUPPORTED_AGENTS:
+            if priority_order:
+                raise ValueError(f"Unsupported priority agent {item!r}, expected one of {SUPPORTED_AGENTS}")
+            # Old environment settings may still refer to retired agents.
+            continue
+        if item not in out:
             out.append(item)
     for item in DEFAULT_PRIORITY_ORDER:
         if item not in out:

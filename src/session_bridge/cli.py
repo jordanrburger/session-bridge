@@ -590,14 +590,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(res, indent=2))
     elif ns.cmd == "route":
         prio_list = [p.strip() for p in ns.priority.split(",") if p.strip()] if ns.priority else None
-        res = quota.select_best_agent(
-            policy=ns.policy,
-            exclude=ns.exclude,
-            priority_order=prio_list,
-            min_headroom_pct=ns.min_headroom,
-            home=ns.home,
-            include_live_cli=not ns.no_live_cli,
-        )
+        try:
+            res = quota.select_best_agent(
+                policy=ns.policy,
+                exclude=ns.exclude,
+                priority_order=prio_list,
+                min_headroom_pct=ns.min_headroom,
+                home=ns.home,
+                include_live_cli=not ns.no_live_cli,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
         if ns.json:
             print(json.dumps(res, indent=2))
         else:
