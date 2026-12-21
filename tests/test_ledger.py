@@ -46,6 +46,21 @@ def test_worktree_collision_warning(tmp_home) -> None:
     assert "task-a" in res["warnings"][0]
 
 
+def test_list_tasks_rejects_invalid_status_with_or_without_storage(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+
+    with pytest.raises(ValueError, match="status must be one of"):
+        ledger.list_tasks(status="bogus", data_dir=data_dir)
+
+    ledger.upsert_task(slug="valid-task", status="in_progress", data_dir=data_dir)
+    with pytest.raises(ValueError, match="got 'bogus'"):
+        ledger.list_tasks(status="  bogus  ", data_dir=data_dir)
+
+    assert [task["slug"] for task in ledger.list_tasks(status=" in_progress ", data_dir=data_dir)["tasks"]] == [
+        "valid-task"
+    ]
+
+
 def test_queued_delivery_and_ack(tmp_home) -> None:
     data_dir = tmp_home["data_dir"]
     ledger.upsert_task(slug="t1", title="Task 1", status="in_progress", ball_with="antigravity", data_dir=data_dir)

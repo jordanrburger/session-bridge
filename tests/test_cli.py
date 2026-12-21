@@ -73,6 +73,14 @@ def test_empty_ledger(tmp_home, monkeypatch, capsys, command):
         assert Path(report["ledger_markdown"]) == tmp_home["data_dir"] / "LEDGER.md"
 
 
+def test_ledger_list_rejects_invalid_status(tmp_home, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_home["home"]))
+    monkeypatch.setenv("USERPROFILE", str(tmp_home["home"]))
+
+    with pytest.raises(ValueError, match="status must be one of"):
+        cli.main(["ledger-list", "--status", "bogus"])
+
+
 def test_cli_status_text_and_json(tmp_home, capsys):
     assert cli.main(["status", "--json"]) == 0
     empty_json = json.loads(capsys.readouterr().out)
