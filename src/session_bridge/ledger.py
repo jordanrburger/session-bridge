@@ -353,6 +353,10 @@ def list_tasks(
     include_done: bool = False,
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
+    clean_status = status.strip()
+    if clean_status and clean_status not in VALID_TASK_STATUSES:
+        raise ValueError(f"status must be one of {VALID_TASK_STATUSES}, got {clean_status!r}")
+
     _, db_path, ledger_md_path = _resolve_storage(data_dir)
     if not db_path.is_file():
         return {"tasks": [], "unread_messages_total": 0, "ledger_markdown": str(ledger_md_path)}
@@ -363,9 +367,9 @@ def list_tasks(
         if slug:
             clauses.append("slug = ?")
             params.append(slug.strip())
-        if status:
+        if clean_status:
             clauses.append("status = ?")
-            params.append(status.strip())
+            params.append(clean_status)
         elif not include_done and not slug:
             clauses.append("status != 'done'")
         if ball_with:
