@@ -19,6 +19,14 @@ fi
 printf '%s\\n' 'demo safety stub blocked an unexpected CLI command' >&2
 exit 97
 """
+CLI_STUB_WINDOWS = """@echo off
+if "%1"=="usage" if "%2"=="--json" (
+    echo {"groups": []}
+    exit /b 0
+)
+echo demo safety stub blocked an unexpected CLI command 1>&2
+exit /b 97
+"""
 
 
 def main() -> int:
@@ -33,14 +41,19 @@ def main() -> int:
 
         # Shadow every supported CLI name. Only the canned agy usage probe is allowed.
         for name in ("claude", "agy", "codex", "gemini"):
-            stub = stub_dir / name
-            stub.write_text(CLI_STUB, encoding="utf-8")
-            stub.chmod(0o700)
+            if os.name == "nt":
+                stub = stub_dir / f"{name}.cmd"
+                stub.write_text(CLI_STUB_WINDOWS, encoding="utf-8")
+            else:
+                stub = stub_dir / name
+                stub.write_text(CLI_STUB, encoding="utf-8")
+                stub.chmod(0o700)
 
         env = os.environ.copy()
         env.update(
             {
                 "HOME": str(home),
+                "USERPROFILE": str(home),
                 "SESSION_BRIDGE_DIR": str(data_dir),
                 "PATH": os.pathsep.join((str(stub_dir), env.get("PATH", ""))),
                 "PYTHONPATH": os.pathsep.join(

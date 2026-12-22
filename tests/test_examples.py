@@ -17,10 +17,11 @@ EXAMPLES = ROOT / "docs" / "examples"
 @pytest.mark.parametrize(
     ("script", "command", "expected"),
     [
-        (
+        pytest.param(
             "handoff_demo.sh",
             ["bash"],
             ("ledger-upsert", "reply_to_id", "acknowledged_ids"),
+            marks=pytest.mark.skipif(os.name == "nt", reason="POSIX shell demo requires sh/bash"),
         ),
         (
             "failover_demo.py",
@@ -35,6 +36,7 @@ def test_demo_runs_with_isolated_home_and_data_dir(tmp_path, script, command, ex
     disposable_home.mkdir()
     env = os.environ.copy()
     env["HOME"] = str(disposable_home)
+    env["USERPROFILE"] = str(disposable_home)
     env["SESSION_BRIDGE_DIR"] = str(disposable_data)
 
     result = subprocess.run(
