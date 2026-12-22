@@ -17,6 +17,47 @@ import pytest
 from session_bridge import a2a, cli, ledger, wake
 
 
+@pytest.mark.parametrize("client", [a2a.send_a2a_message, a2a.delegate_a2a_task])
+@pytest.mark.parametrize("option", ["kind", "wake_mode"])
+@pytest.mark.parametrize("value", ["bogus", ""])
+def test_invalid_send_options_rejected_before_http(client, option, value, tmp_home) -> None:
+    with patch.object(a2a, "_http_json") as http:
+        with pytest.raises(ValueError, match=f"{option} must be one of"):
+            client("http://127.0.0.1:9", "Hello", **{option: value})
+        http.assert_not_called()
+    assert not tmp_home["data_dir"].exists()
+
+
+@pytest.mark.parametrize("option", ["--kind", "--wake-mode"])
+@pytest.mark.parametrize("mirror", [False, True])
+def test_cli_rejects_invalid_send_options_before_http(option, mirror, capsys) -> None:
+    args = ["a2a-send", "--url", "http://127.0.0.1:9", "--text", "Hello", option, "bogus"]
+    if mirror:
+        args.append("--mirror")
+    with patch.object(a2a, "_http_json") as http:
+        with pytest.raises(SystemExit) as exc:
+            cli.main(args)
+        http.assert_not_called()
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert option in err and "invalid choice" in err
+
+
+@pytest.mark.parametrize("kind", ledger.VALID_MESSAGE_KINDS)
+@pytest.mark.parametrize("wake_mode", wake.VALID_WAKE_MODES)
+def test_valid_send_options_preserved_in_payload(kind, wake_mode) -> None:
+    response = {"result": {"id": "test-task"}}
+    with patch.object(a2a, "_http_json", return_value=response) as http:
+        result = a2a.send_a2a_message(
+            "http://127.0.0.1:8765", "Hello", kind=kind, wake_mode=wake_mode,
+        )
+    assert result == response
+    assert http.call_count == 1
+    data = http.call_args.kwargs["payload"]["params"]["message"]["parts"][1]["data"]
+    assert data["kind"] == kind
+    assert data["wake_mode"] == wake_mode
+
+
 @pytest.mark.parametrize("port", [-1, 65536, 99999, True, 1.5, "8765"])
 def test_invalid_port_is_rejected_before_binding(port) -> None:
     with patch.object(a2a, "ThreadingHTTPServer") as server:

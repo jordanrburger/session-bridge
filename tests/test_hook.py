@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+import io
 import json
+import sqlite3
+import sys
+from unittest.mock import patch
+
+import pytest
 
 from session_bridge import hook, ledger
 
@@ -161,3 +167,26 @@ def test_hook_disable_env_and_malformed_stdin(tmp_home, monkeypatch) -> None:
     code_bad, out_bad = hook.run_hook("antigravity", stdin_text="{not-valid-json", data_dir=data_dir)
     assert code_bad == 0
     assert out_bad == "{}\n"
+
+
+@pytest.mark.parametrize("mode", ["claude", "antigravity", "gemini"])
+@pytest.mark.parametrize("error", [pytest.param(None, id="corrupt-db"), OSError, sqlite3.DatabaseError])
+def test_hook_main_fails_open_on_ledger_error(tmp_home, monkeypatch, capsys, mode, error) -> None:
+    monkeypatch.delenv("SESSION_BRIDGE_DISABLE_HOOK", raising=False)
+    id_key = "conversationId" if mode == "antigravity" else "session_id"
+    payload = {id_key: "test-session", "cwd": str(tmp_home["tmp_path"])}
+    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+
+    if error is None:
+        data_dir = tmp_home["data_dir"]
+        data_dir.mkdir(parents=True)
+        (data_dir / "bridge.db").write_bytes(b"not a SQLite database")
+
+    # With no injected error, pass through to the real ledger and read the corrupt file.
+    with patch.object(ledger, "hook_peek_unnotified", wraps=ledger.hook_peek_unnotified, side_effect=error) as peek:
+        assert hook.main([mode]) == 0
+        peek.assert_called_once()
+
+    captured = capsys.readouterr()
+    assert "Traceback" not in captured.err
+    assert captured.out == ("" if mode == "claude" else "{}\n")

@@ -1271,7 +1271,12 @@ def ack_messages(
     acked_by: str = "",
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    clean_ids = [int(i) for i in ids]
+    clean_ids: List[int] = []
+    for i in ids:
+        if isinstance(i, bool) or int(i) < 1:
+            raise ValueError(f"message ids must be positive integers, got {i!r}")
+        if int(i) not in clean_ids:
+            clean_ids.append(int(i))
     _, db_path, _ = _resolve_storage(data_dir)
     if not clean_ids or not db_path.is_file():
         return {"acknowledged_ids": []}
@@ -1279,14 +1284,23 @@ def ack_messages(
     conn, base, db_path, ledger_md_path = _connect(data_dir)
     try:
         placeholders = ",".join("?" for _ in clean_ids)
-        conn.execute(
-            f"UPDATE messages SET acked_at = ?, notified_at = COALESCE(notified_at, ?), acked_by = ? "
-            f"WHERE id IN ({placeholders})",
-            [now, now, acked_by, *clean_ids],
-        )
-        _commit_and_secure(conn, base, db_path)
-        _render_ledger_md(conn, db_path, ledger_md_path)
-        return {"acknowledged_ids": clean_ids, "acked_at": now}
+        matched = {
+            int(row[0])
+            for row in conn.execute(
+                f"SELECT id FROM messages WHERE id IN ({placeholders})", clean_ids
+            )
+        }
+        acknowledged = [i for i in clean_ids if i in matched]
+        if acknowledged:
+            placeholders = ",".join("?" for _ in acknowledged)
+            conn.execute(
+                f"UPDATE messages SET acked_at = ?, notified_at = COALESCE(notified_at, ?), acked_by = ? "
+                f"WHERE id IN ({placeholders})",
+                [now, now, acked_by, *acknowledged],
+            )
+            _commit_and_secure(conn, base, db_path)
+            _render_ledger_md(conn, db_path, ledger_md_path)
+        return {"acknowledged_ids": acknowledged, "acked_at": now}
     finally:
         conn.close()
 
