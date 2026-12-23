@@ -235,6 +235,32 @@ def test_gemini_quota_counts_json_and_jsonl_and_guards_unreadable(tmp_home) -> N
     assert "could not read" in guarded["note"]
 
 
+@pytest.mark.parametrize("file_format", ["json", "jsonl"])
+@pytest.mark.parametrize("timestamp", [None, "invalid", "nan", "inf", "2026-12-19T12:00:00Z"])
+def test_gemini_cooldown_does_not_renew_on_rescan(tmp_home, file_format, timestamp) -> None:
+    home = tmp_home["home"]
+    chats = home / ".gemini" / "tmp" / "proj1" / "chats"
+    chats.mkdir(parents=True)
+    session = chats / f"session-a.{file_format}"
+    event_time = datetime.datetime(2026, 12, 19, 12, tzinfo=datetime.timezone.utc).timestamp()
+    modified_at = event_time + 60
+    error = {"type": "error", "content": "Rate limit exceeded"}
+    if timestamp is not None:
+        error["timestamp"] = timestamp
+    payload = {"messages": [error]} if file_format == "json" else error
+    session.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+    os.utime(session, (modified_at, modified_at))
+
+    reference_time = event_time if timestamp == "2026-12-19T12:00:00Z" else modified_at
+    expires_at = reference_time + 900
+    for scanned_at in (modified_at, modified_at + 30, expires_at - 1):
+        result = quota._read_gemini_quota(home, scanned_at, daily_requests=10)
+        assert result["blocked_until"] == expires_at
+
+    expired = quota._read_gemini_quota(home, expires_at, daily_requests=10)
+    assert "blocked_until" not in expired
+
+
 def test_agent_quotas_persistence_validation_and_clear(tmp_home) -> None:
     data_dir = tmp_home["data_dir"]
     assert ledger.get_stored_agent_quotas(data_dir=data_dir) == {}

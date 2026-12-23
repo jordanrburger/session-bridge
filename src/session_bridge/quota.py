@@ -756,7 +756,9 @@ def _gemini_extract_records(path: Path, since_epoch: float, now: float) -> Tuple
     ids: Set[str] = set()
     limit_hit: Optional[Dict[str, Any]] = None
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        with path.open(encoding="utf-8", errors="replace") as session:
+            fallback_ts = os.fstat(session.fileno()).st_mtime
+            text = session.read()
     except OSError:
         return ids, None, True
     if not text.strip():
@@ -767,13 +769,15 @@ def _gemini_extract_records(path: Path, since_epoch: float, now: float) -> Tuple
         mtype = str(msg.get("type") or msg.get("role") or "").lower()
         ts_raw = msg.get("timestamp") or msg.get("created_at") or ""
         ts_epoch = _parse_iso_timestamp(str(ts_raw)) if ts_raw else None
+        if ts_epoch is not None and not math.isfinite(ts_epoch):
+            ts_epoch = None
         if mtype in ("gemini", "model", "assistant") and ts_epoch is not None and ts_epoch >= since_epoch:
             mid = str(msg.get("id") or f"{path.name}:{ts_raw}")
             ids.add(mid)
         if mtype in ("error", "system") or msg.get("error"):
             err_text = str(msg.get("error") or msg.get("content") or "")
             if err_text:
-                ref_ts = ts_epoch if ts_epoch is not None else now
+                ref_ts = ts_epoch if ts_epoch is not None else fallback_ts
                 hit = detect_rate_limit(err_text, exit_code=1, now=ref_ts)
                 if hit is not None and float(hit["blocked_until"]) > now:
                     if limit_hit is None or float(hit["blocked_until"]) > float(limit_hit["blocked_until"]):
