@@ -1569,6 +1569,15 @@ def create_a2a_peer(
 
     conn, base, db_path, _ = _connect(data_dir)
     try:
+        existing = conn.execute(
+            "SELECT 1 FROM a2a_peers WHERE name = ? AND revoked_at IS NULL",
+            (clean_name,),
+        ).fetchone()
+        if existing is not None:
+            raise ValueError(
+                f"Active A2A peer named {clean_name!r} already exists; "
+                "revoke it first or choose a new name."
+            )
         conn.execute(
             """
             INSERT INTO a2a_peers (
