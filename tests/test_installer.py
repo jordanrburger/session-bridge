@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
 import pytest
 
@@ -103,3 +104,8 @@ def test_unknown_client_is_a_usage_error_not_a_traceback(command, capsys) -> Non
     err = capsys.readouterr().err
     assert "Unsupported client 'bogus'" in err
     assert "Traceback" not in err
+def test_doctor_rejects_home_that_is_a_file(tmp_path: Path) -> None:
+    home_file = tmp_path / "home-file"
+    home_file.write_text("not a directory", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be a directory"):
+        installer.doctor(home=home_file)

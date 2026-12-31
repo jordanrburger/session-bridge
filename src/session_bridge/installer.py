@@ -675,6 +675,8 @@ def _mode_octal(path: Path) -> str:
 
 def doctor(home: Optional[Path] = None) -> Dict[str, Any]:
     h = _resolve_home(home)
+    if h.exists() and not h.is_dir():
+        raise ValueError(f"--home must be a directory, not a file: {h}")
     data_dir = paths.bridge_data_dir(home=h if home is not None else None)
     db_path = data_dir / "bridge.db"
     wal_path = Path(f"{db_path}-wal")
