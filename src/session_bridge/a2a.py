@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import signal
@@ -55,6 +56,12 @@ def validate_port(port: int) -> None:
     """Allow port zero so the OS can choose an available port."""
     if isinstance(port, bool) or not isinstance(port, int) or not 0 <= port <= 65535:
         raise ValueError("A2A port must be an integer between 0 and 65535.")
+
+
+def _validate_timeout(timeout: float) -> float:
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("timeout must be a positive, finite number of seconds.")
+    return float(timeout)
 
 
 def _bridge_status_to_a2a(status: str, next_step: str = "") -> str:
@@ -957,6 +964,7 @@ def _http_json(
     auth_token: str = "",
     timeout: float = 15.0,
 ) -> Dict[str, Any]:
+    timeout = _validate_timeout(timeout)
     _validate_a2a_url(url)
     headers = {"Accept": "application/json"}
     if auth_token.strip():
@@ -1170,6 +1178,7 @@ def stream_a2a_message(
     timeout: float = 60.0,
 ) -> Iterator[Dict[str, Any]]:
     """Send JSON-RPC ``message/stream`` and yield parsed SSE event dicts."""
+    timeout = _validate_timeout(timeout)
     params = _build_send_params(
         text,
         task_id=task_id,
