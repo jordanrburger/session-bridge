@@ -83,6 +83,123 @@ Note that the dispatcher intentionally refuses non-loopback
 `ANTIGRAVITY_LS_ADDRESS` hosts — pointing it at a remote address is not a
 workaround.
 
+## A2A peer pairing returns `401 Unauthorized`
+
+**Symptom.** Calling an A2A endpoint after pairing fails with `401 Unauthorized`, even though
+the gateway answered unauthenticated requests before.
+
+**Cause.** As soon as at least one paired peer exists, `a2a-serve` requires a bearer token on
+every request. The `sbp_...` token may be missing, revoked, or passed as a literal on the
+command line instead of through an environment variable.
+
+**Fix.**
+
+1. List paired peers and check whether the token is active (revoked peers appear with `--all`):
+
+   ```bash
+   session-bridge a2a-pair list
+   session-bridge a2a-pair list --all
+   ```
+
+2. If the token was revoked or lost, create a new peer token:
+
+   ```bash
+   session-bridge a2a-pair create "<peer-name>"
+   ```
+
+3. Store the returned `sbp_...` value in an environment variable (for example
+   `SESSION_BRIDGE_PEER_TOKEN`) and pass the *variable name*, never the token itself:
+
+   ```bash
+   session-bridge a2a-card --url http://127.0.0.1:8765 --auth-env SESSION_BRIDGE_PEER_TOKEN
+   session-bridge a2a-send --url http://127.0.0.1:8765 --text "review this" --auth-env SESSION_BRIDGE_PEER_TOKEN
+   ```
+
+## A2A `message/send` returns JSON-RPC `-32003`
+
+**Symptom.** `session-bridge a2a-send` (or the `a2a_send_task` MCP tool) fails with
+JSON-RPC error `-32003` naming `allowed_targets`.
+
+**Cause.** The paired peer token is scoped to a list of target roles (`--targets` on
+`a2a-pair create`) and the request asked for a role outside that list.
+
+**Fix.**
+
+1. Inspect the pair's allowed targets:
+
+   ```bash
+   session-bridge a2a-pair list
+   ```
+
+2. Recreate the peer with the target roles it needs, or omit `--targets` to allow any role:
+
+   ```bash
+   session-bridge a2a-pair create "<peer-name>" --targets claude codex
+   ```
+
+3. Send with a target in that list:
+
+   ```bash
+   session-bridge a2a-send --url http://127.0.0.1:8765 --to codex --text "review this" --auth-env SESSION_BRIDGE_PEER_TOKEN
+   ```
+
+## A2A `wake=true` is skipped
+
+**Symptom.** A paired A2A request with `wake=true` delivers the message but does not wake the
+peer, and the response reports a skipped wake with `wake_skipped_reason`.
+
+**Cause.** Waking through A2A requires `allow_wake` on **both** sides: the gateway was started
+without `--allow-wake`, or the paired peer was created without `--allow-wake`.
+
+**Fix.**
+
+1. Start the gateway with wake enabled:
+
+   ```bash
+   session-bridge a2a-serve --host 127.0.0.1 --port 8765 --allow-wake
+   ```
+
+2. Create (or recreate) the paired peer with wake enabled:
+
+   ```bash
+   session-bridge a2a-pair create "<peer-name>" --allow-wake
+   ```
+
+3. Retry with `a2a-send --wake`, or use `session-bridge wake --target <id> --mode spawn` for a
+   one-off local wake that does not need the A2A wake permission.
+
+## `route` or `wake --target auto` reports `no_eligible_agent` or `all_rate_limited`
+
+**Symptom.** `session-bridge route` returns `no_eligible_agent`, or `session-bridge wake
+--target auto` returns `all_rate_limited` even though a CLI's quota has since reset.
+
+**Cause.** No installed CLI is eligible under the current filters, or `bridge.db` still holds a
+stale rate-limit cooldown recorded by `report-limit`, so the router skips that agent.
+
+**Fix.**
+
+1. Inspect quota telemetry and stored cooldowns:
+
+   ```bash
+   session-bridge budget
+   ```
+
+2. Clear the stale cooldown for each agent whose quota has recovered:
+
+   ```bash
+   session-bridge report-limit claude --clear
+   session-bridge report-limit antigravity --clear
+   session-bridge report-limit codex --clear
+   session-bridge report-limit gemini --clear
+   ```
+
+3. Check the ranking again, widening the filters if needed:
+
+   ```bash
+   session-bridge route --json
+   session-bridge wake --target auto --dry-run
+   ```
+
 ## Verifying your installation
 
 Run the built-in health check:
