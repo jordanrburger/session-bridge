@@ -415,6 +415,8 @@ def search_codex_sessions(
     q = query.strip()
     if not q:
         return {"error": "query must be non-empty"}
+    if limit < 1:
+        return {"error": "limit must be at least 1"}
     q_low = q.lower()
     hits: List[Dict[str, Any]] = []
     roots = paths.codex_roots(home)
