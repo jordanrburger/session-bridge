@@ -180,3 +180,12 @@ def test_list_codex_sessions_rejects_non_positive_limit() -> None:
             assert str(exc) == "limit must be >= 1"
         else:
             raise AssertionError(f"limit={limit} should have raised ValueError")
+
+def test_list_antigravity_sessions_rejects_non_positive_limit() -> None:
+    for limit in (0, -1, -3):
+        try:
+            antigravity.list_antigravity_sessions(limit=limit)
+        except ValueError as exc:
+            assert str(exc) == "limit must be >= 1"
+        else:
+            raise AssertionError(f"limit={limit} should have raised ValueError")
