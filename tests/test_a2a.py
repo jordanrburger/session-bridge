@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import threading
 import time
 import urllib.error
@@ -458,3 +459,20 @@ def test_a2a_delegate_and_poll_mirror_to_ledger(tmp_home, monkeypatch) -> None:
     assert secret.encode("utf-8") not in (local_dir / "bridge.db").read_bytes()
     assert secret not in json.dumps(delegated)
     assert secret not in json.dumps(polled)
+
+
+
+@pytest.mark.parametrize("timeout", [0, -1, math.nan, math.inf, -math.inf, True])
+def test_discover_rejects_invalid_timeout_before_http(timeout) -> None:
+    with patch.object(a2a.urllib.request, "build_opener") as build_opener:
+        with pytest.raises(ValueError, match="timeout must be a positive, finite"):
+            a2a.discover_a2a_agent("http://127.0.0.1:9", timeout=timeout)
+    build_opener.assert_not_called()
+
+
+@pytest.mark.parametrize("timeout", [0, -1, math.nan, math.inf, -math.inf, True])
+def test_stream_rejects_invalid_timeout_before_http(timeout) -> None:
+    with patch.object(a2a.urllib.request, "build_opener") as build_opener:
+        with pytest.raises(ValueError, match="timeout must be a positive, finite"):
+            list(a2a.stream_a2a_message("http://127.0.0.1:9", "Hello", timeout=timeout))
+    build_opener.assert_not_called()
