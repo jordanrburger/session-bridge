@@ -9,6 +9,15 @@ import pytest
 from session_bridge import cli
 
 
+def test_search_gemini_rejects_zero_limit(capsys):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["search-gemini", "cache TTL", "--limit", "0"])
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "limit must be >= 1" in captured.err
+
+
 @pytest.mark.parametrize("command", ["install", "uninstall"])
 def test_dry_run_keeps_home_unchanged(tmp_home, capsys, command):
     home = tmp_home["home"]

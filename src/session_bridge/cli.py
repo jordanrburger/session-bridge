@@ -533,7 +533,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif ns.cmd == "read-gemini":
         print(gemini.read_gemini_session(ns.session, ns.mode, ns.last, ns.tools, ns.max_chars))
     elif ns.cmd == "search-gemini":
-        print(json.dumps(gemini.search_gemini_sessions(ns.query, ns.limit), indent=2))
+        try:
+            results = gemini.search_gemini_sessions(ns.query, ns.limit)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(results, indent=2))
     elif ns.cmd == "ledger-upsert":
         print(
             json.dumps(
