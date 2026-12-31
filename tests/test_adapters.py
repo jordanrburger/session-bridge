@@ -55,6 +55,19 @@ def test_antigravity_adapter(tmp_home) -> None:
     assert len(hits) == 1
 
 
+def test_list_antigravity_sessions_rejects_non_positive_limit(tmp_home) -> None:
+    home = tmp_home["home"]
+    seed_antigravity_session(home)
+
+    for limit in (0, -1, -3):
+        with pytest.raises(ValueError, match="limit must be >= 1"):
+            antigravity.list_antigravity_sessions(limit=limit, home=home)
+
+    listed = antigravity.list_antigravity_sessions(limit=1, home=home)
+    assert listed["total_matched"] == 1
+    assert [s["title"] for s in listed["sessions"]] == ["Build auth middleware"]
+
+
 def test_list_antigravity_sessions_skips_unreadable_brain_dir(tmp_home, monkeypatch) -> None:
     home = tmp_home["home"]
     seed_antigravity_session(home)
