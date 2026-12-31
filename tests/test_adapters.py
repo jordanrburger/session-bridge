@@ -180,3 +180,11 @@ def test_list_codex_sessions_rejects_non_positive_limit() -> None:
             assert str(exc) == "limit must be >= 1"
         else:
             raise AssertionError(f"limit={limit} should have raised ValueError")
+
+def test_search_codex_sessions_rejects_non_positive_limit() -> None:
+    assert codex.search_codex_sessions("parser", limit=0) == {
+        "error": "limit must be at least 1"
+    }
+    assert codex.search_codex_sessions("parser", limit=-1) == {
+        "error": "limit must be at least 1"
+    }
