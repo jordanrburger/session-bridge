@@ -97,6 +97,8 @@ def list_antigravity_sessions(
     include_subagents: bool = False,
     home: Optional[Path] = None,
 ) -> Dict[str, Any]:
+    if limit < 1:
+        return {"error": "limit must be at least 1"}
     app_dirs = paths.antigravity_app_dirs(home)
     db_map = _load_agy_db_summaries(app_dirs)
     sessions_by_id: Dict[str, Dict[str, Any]] = {}
