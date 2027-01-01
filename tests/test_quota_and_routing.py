@@ -16,6 +16,20 @@ from conftest import seed_codex_session, seed_gemini_sessions
 from session_bridge import cli, ledger, mcp_server, quota, wake
 
 
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="requires time.tzset")
+def test_local_reset_clock_across_daylight_saving(monkeypatch: pytest.MonkeyPatch) -> None:
+    utc = datetime.timezone.utc
+    before_transition = datetime.datetime(2026, 3, 8, 4, tzinfo=utc).timestamp()
+    expected = datetime.datetime(2026, 3, 8, 12, tzinfo=utc).timestamp()
+    try:
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "EST5EDT,M3.2.0/2,M11.1.0/2")
+            time.tzset()
+            assert quota.parse_reset_timestamp("Resets at 8am", now=before_transition) == expected
+    finally:
+        time.tzset()
+
+
 def test_parse_reset_timestamp_and_detect_rate_limit() -> None:
     base_now = datetime.datetime(2026, 12, 19, 12, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
 

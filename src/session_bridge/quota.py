@@ -260,10 +260,9 @@ def parse_reset_timestamp(text: str, *, now: Optional[float] = None) -> Optional
         elif hour < 0 or hour > 23:
             return None
 
-        if tz_label and tz_label.upper() == "UTC":
-            tz: datetime.tzinfo = datetime.timezone.utc
-        else:
-            tz = datetime.datetime.now(datetime.timezone.utc).astimezone().tzinfo or datetime.timezone.utc
+        # A naive datetime uses local timezone rules for the candidate date
+        # when converted to a timestamp, including a change in DST overnight.
+        tz = datetime.timezone.utc if tz_label and tz_label.upper() == "UTC" else None
         ref_dt = datetime.datetime.fromtimestamp(ref_now, tz=tz)
         candidate = ref_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
         if candidate.timestamp() <= ref_now:

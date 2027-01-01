@@ -365,3 +365,13 @@ def test_a2a_doorbell_url_rejects_non_loopback_http() -> None:
         a2a._validate_doorbell_url("http://external.example.com/hook")
     assert a2a._validate_doorbell_url("https://external.example.com/hook") == "https://external.example.com/hook"
     assert a2a._validate_doorbell_url("http://127.0.0.1:9999/hook") == "http://127.0.0.1:9999/hook"
+
+
+def test_create_a2a_peer_rejects_duplicate_active_name(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+    ledger.create_a2a_peer("ci-bot", data_dir=data_dir)
+    with pytest.raises(ValueError, match="already exists"):
+        ledger.create_a2a_peer("ci-bot", data_dir=data_dir)
+    ledger.revoke_a2a_peer("ci-bot", data_dir=data_dir)
+    recreated = ledger.create_a2a_peer("ci-bot", data_dir=data_dir)
+    assert recreated["name"] == "ci-bot"

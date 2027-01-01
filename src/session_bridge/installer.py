@@ -52,7 +52,7 @@ def resolve_commands(
     ephemeral = _is_ephemeral_path(py) or bool(candidate_bin and _is_ephemeral_path(candidate_bin))
     warning = (
         "Running from an ephemeral environment; install persistently with "
-        "`uv tool install session-bridge` or `pipx install session-bridge` for fast, reliable hooks."
+        "`uv tool install session-bridge-hub` or `pipx install session-bridge-hub` for fast, reliable hooks."
         if ephemeral
         else ""
     )
@@ -675,6 +675,8 @@ def _mode_octal(path: Path) -> str:
 
 def doctor(home: Optional[Path] = None) -> Dict[str, Any]:
     h = _resolve_home(home)
+    if h.exists() and not h.is_dir():
+        raise ValueError(f"--home must be a directory, not a file: {h}")
     data_dir = paths.bridge_data_dir(home=h if home is not None else None)
     db_path = data_dir / "bridge.db"
     wal_path = Path(f"{db_path}-wal")

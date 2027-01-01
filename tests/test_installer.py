@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+from pathlib import Path
 
-from session_bridge import installer
+import pytest
+
+from session_bridge import cli, installer
 
 
 def test_install_doctor_uninstall_all_clients(tmp_home) -> None:
@@ -91,3 +94,18 @@ def test_uninstall_all_expands_to_supported_clients(tmp_home) -> None:
 
     assert [entry["client"] for entry in result["clients"]] == list(installer.SUPPORTED_CLIENTS)
     assert result == installer.uninstall(home=home, dry_run=True)
+
+
+@pytest.mark.parametrize("command", ["install", "uninstall"])
+def test_unknown_client_is_a_usage_error_not_a_traceback(command, capsys) -> None:
+    with pytest.raises(SystemExit) as excinfo:
+        cli.main([command, "--clients", "bogus", "--dry-run"])
+    assert excinfo.value.code == 2
+    err = capsys.readouterr().err
+    assert "Unsupported client 'bogus'" in err
+    assert "Traceback" not in err
+def test_doctor_rejects_home_that_is_a_file(tmp_path: Path) -> None:
+    home_file = tmp_path / "home-file"
+    home_file.write_text("not a directory", encoding="utf-8")
+    with pytest.raises(ValueError, match="must be a directory"):
+        installer.doctor(home=home_file)

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- GitHub Pages serves this file at any missing path, so links resolve from the site root -->
+  <base href="/session-bridge/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("color-scheme");
+      if (saved === "light" || saved === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = saved;
+      }
+    } catch {}
+  </script>
+  <title>Page not found | Session Bridge</title>
+  <meta name="description" content="The page you requested could not be found on the Session Bridge site.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="missing">
+  <main>
+    <h1>Page not found</h1>
+    <p>The page you requested does not exist, or it may have moved.</p>
+    <p><a href="./">Back to the Session Bridge home page</a></p>
+  </main>
+</body>
+</html>
