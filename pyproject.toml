@@ -3,8 +3,8 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "session-bridge"
-version = "0.1.0"
+name = "session-bridge-hub"
+dynamic = ["version"]
 description = "Cross-agent MCP server, shared SQLite task ledger, mailbox, and read-only session adapters for Claude Code, Antigravity, Codex CLI, and Gemini CLI."
 readme = "README.md"
 license = {text = "MIT"}
@@ -36,9 +36,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/jordanrburger/session-bridge"
+Homepage = "https://jordanrburger.github.io/session-bridge/"
 Repository = "https://github.com/jordanrburger/session-bridge"
 Issues = "https://github.com/jordanrburger/session-bridge/issues"
+Changelog = "https://github.com/jordanrburger/session-bridge/blob/main/CHANGELOG.md"
 
 [project.scripts]
 session-bridge = "session_bridge.cli:main"
@@ -46,6 +47,9 @@ session-bridge-mcp = "session_bridge.mcp_server:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
+
+[tool.setuptools.dynamic]
+version = {attr = "session_bridge.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]

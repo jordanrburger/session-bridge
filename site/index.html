@@ -12,350 +12,211 @@
       }
     } catch {}
   </script>
-  <title>session-bridge | Cross-Agent MCP, Quota Routing &amp; A2A Bridge</title>
-  <meta name="description" content="Zero-dependency Python 3.9+ MCP server, SQLite WAL task ledger, quota router, and A2A gateway connecting Claude Code, Antigravity, Codex CLI, and Gemini CLI.">
+  <title>Session Bridge: hand work between coding agents</title>
+  <meta name="description" content="Session Bridge connects Claude Code, Antigravity, Codex CLI and Gemini CLI on your machine, so they can read each other's sessions, pass tasks along and cover for each other at usage limits.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Session Bridge">
+  <meta property="og:description" content="Let your coding agents hand work to each other. Works with Claude Code, Antigravity, Codex CLI and Gemini CLI.">
+  <meta property="og:url" content="https://jordanrburger.github.io/session-bridge/">
+  <meta property="og:image" content="https://jordanrburger.github.io/session-bridge/social.png">
+  <meta property="og:image:alt" content="A red suspension bridge with four towers named Claude Code, Antigravity, Codex CLI and Gemini CLI.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <a href="#main-content" class="skip-link visually-hidden">Skip to main content</a>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
 
   <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="#main-content">
-        <svg class="brand-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="2" y="2" width="20" height="20" rx="6" fill="currentColor" opacity="0.14"/>
-          <circle cx="7.5" cy="8.5" r="2" fill="currentColor"/>
-          <circle cx="7.5" cy="15.5" r="2" fill="currentColor"/>
-          <circle cx="16.5" cy="12" r="2.2" fill="currentColor"/>
-          <path d="M9.5 8.5L14.3 11.4M9.5 15.5L14.3 12.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-        </svg>
-        <span>session-bridge</span>
-      </a>
-
-      <nav aria-label="Primary">
-        <ul class="nav-links">
-          <li><a href="#workflows">Workflows</a></li>
-          <li><a href="#architecture">Architecture</a></li>
-          <li><a href="#clients">Clients</a></li>
-          <li><a href="#security">Security</a></li>
-          <li><a href="https://github.com/jordanrburger/session-bridge">GitHub</a></li>
-        </ul>
-      </nav>
-
-      <button type="button" class="theme-toggle" id="theme-toggle">
-        <span class="theme-opt theme-opt-to-dark">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-          </svg>
-          <span class="visually-hidden">Switch to dark theme</span>
-        </span>
-        <span class="theme-opt theme-opt-to-light">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-          </svg>
-          <span class="visually-hidden">Switch to light theme</span>
-        </span>
-      </button>
-    </div>
+    <a class="brand" href="./">
+      <svg width="34" height="22" viewBox="0 0 34 22" aria-hidden="true"><path d="M1 16h32M9 2v18M25 2v18M1 12Q6 11 9 3q8 20 16 0 3 8 8 9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      Session Bridge
+    </a>
+    <nav aria-label="Primary">
+      <a href="#handoffs">Handoffs</a>
+      <a href="#limits">Usage limits</a>
+      <a href="#clients">Agents</a>
+      <a href="#security">Security</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/jordanrburger/session-bridge">GitHub</a>
+    </nav>
+    <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark theme">
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3a9 9 0 0 1 0 18Z" fill="currentColor"/></svg>
+    </button>
   </header>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     <section class="hero">
-      <div class="container">
-        <p class="eyebrow">Pure Python 3.9+ stdlib · Zero runtime dependencies · MIT License</p>
-        <h1 id="main-content" tabindex="-1">One shared bridge for all four coding CLIs</h1>
-        <p class="lead">
-          Connect <strong>Claude Code</strong>, <strong>Antigravity</strong>, <strong>Codex CLI</strong>, and
-          <strong>Gemini CLI</strong> with 25 MCP tools, a SQLite WAL task ledger, honest mailbox wakeups,
-          quota-aware failover, and an A2A 0.3.0 gateway with signed doorbell webhooks.
-        </p>
-
-        <div class="hero-actions">
-          <a class="btn btn-primary" href="#workflows">Get started</a>
-          <a class="btn btn-secondary" href="https://github.com/jordanrburger/session-bridge">View on GitHub</a>
-          <a class="btn btn-secondary" href="https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md">A2A Guide</a>
+      <div class="hero-text">
+        <h1>Let your coding agents hand work to each other</h1>
+        <div>
+          <p class="lead">Session Bridge connects Claude Code, Antigravity, Codex CLI and Gemini CLI on your machine. They can read each other's sessions, pass tasks along, and take over when one hits its usage limit.</p>
+          <div class="command">
+            <pre tabindex="0"><code id="cmd-hero">uv tool install git+https://github.com/jordanrburger/session-bridge
+session-bridge install</code></pre>
+            <button type="button" class="copy" data-copy="cmd-hero" aria-label="Copy install commands">Copy</button>
+          </div>
+          <p class="fine">Free and MIT licensed. Needs Python 3.9 or newer, and nothing else.</p>
         </div>
+      </div>
+      <svg class="bridge wide" viewBox="0 0 1440 500" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A suspension bridge with four towers named Claude Code, Antigravity, Codex CLI and Gemini CLI. A van labelled review_request drives across it."><defs><linearGradient id="w-wide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs><path class="h1" d="M0 320C173 250 288 265 446 335S749 375 864 350S1152 235 1440 300V400H0Z"/><path class="h2" d="M0 365C144 335 245 350 389 400H0ZM1440 325C1267 315 1152 380 1008 400H1440Z"/><rect y="400" width="1440" height="100" fill="url(#w-wide)"/><path class="refl" d="M162 432h55l14 100h-83Z"/><path class="refl" d="M515 432h55l14 100h-83Z"/><path class="refl" d="M869 432h55l14 100h-83Z"/><path class="refl" d="M1222 432h55l14 100h-83Z"/><path class="glint" d="M43 412h72M240 430h43M438 420h86M635 455h58M832 416h43M1030 442h86M1227 470h72M1424 426h58M181 462h43M379 485h72"/><path class="hang" d="M14 278V290M39 274V290M64 260V290M89 238V290M114 207V290M140 167V290M165 118V290M215 118V290M240 167V290M266 207V290M291 238V290M316 260V290M341 274V290M366 278V290M392 274V290M417 260V290M442 238V290M467 207V290M493 167V290M518 118V290M568 118V290M594 167V290M619 207V290M644 238V290M669 260V290M695 274V290M720 278V290M745 274V290M771 260V290M796 238V290M821 207V290M846 167V290M872 118V290M922 118V290M947 167V290M973 207V290M998 238V290M1023 260V290M1048 274V290M1074 278V290M1099 274V290M1124 260V290M1149 238V290M1174 207V290M1200 167V290M1225 118V290M1275 118V290M1300 167V290M1326 207V290M1351 238V290M1376 260V290M1401 274V290M1426 278V290"/><path class="deck" d="M0 290H1440v14H0Z"/><path class="deckd" d="M0 304H1440v10H0Z"/><path class="truss" d="M0 314l15 -10 15 10M29 314l15 -10 15 10M59 314l15 -10 15 10M88 314l15 -10 15 10M118 314l15 -10 15 10M147 314l15 -10 15 10M176 314l15 -10 15 10M206 314l15 -10 15 10M235 314l15 -10 15 10M265 314l15 -10 15 10M294 314l15 -10 15 10M324 314l15 -10 15 10M353 314l15 -10 15 10M382 314l15 -10 15 10M412 314l15 -10 15 10M441 314l15 -10 15 10M471 314l15 -10 15 10M500 314l15 -10 15 10M530 314l15 -10 15 10M559 314l15 -10 15 10M588 314l15 -10 15 10M618 314l15 -10 15 10M647 314l15 -10 15 10M677 314l15 -10 15 10M706 314l15 -10 15 10M735 314l15 -10 15 10M765 314l15 -10 15 10M794 314l15 -10 15 10M824 314l15 -10 15 10M853 314l15 -10 15 10M882 314l15 -10 15 10M912 314l15 -10 15 10M941 314l15 -10 15 10M971 314l15 -10 15 10M1000 314l15 -10 15 10M1030 314l15 -10 15 10M1059 314l15 -10 15 10M1088 314l15 -10 15 10M1118 314l15 -10 15 10M1147 314l15 -10 15 10M1177 314l15 -10 15 10M1206 314l15 -10 15 10M1236 314l15 -10 15 10M1265 314l15 -10 15 10M1294 314l15 -10 15 10M1324 314l15 -10 15 10M1353 314l15 -10 15 10M1383 314l15 -10 15 10M1412 314l15 -10 15 10"/><path class="cable" d="M-163 60Q14 496 190 60M190 60Q366 496 543 60M543 60Q720 496 897 60M897 60Q1074 496 1250 60M1250 60Q1426 496 1603 60"/><path class="tow" d="M175.7 46h28.5V136h-28.5ZM172.1 136h35.9V216h-35.9ZM168.8 216h42.3V290h-42.3ZM164.7 290h50.6V365h-50.6Z"/><path class="towd" d="M193.4 46h10.8V136h-10.8ZM194.3 136h13.6V216h-13.6ZM195.1 216h16.1V290h-16.1ZM196.1 290h19.2V365h-19.2Z"/><path class="cap" d="M169.1 133h41.9v6h-41.9Z"/><path class="cap" d="M165.8 213h48.3v6h-48.3Z"/><path class="cap" d="M171.7 40h36.5v7h-36.5Z"/><path class="tow" d="M528.7 46h28.5V136h-28.5ZM525.1 136h35.9V216h-35.9ZM521.8 216h42.3V290h-42.3ZM517.7 290h50.6V365h-50.6Z"/><path class="towd" d="M546.4 46h10.8V136h-10.8ZM547.3 136h13.6V216h-13.6ZM548.1 216h16.1V290h-16.1ZM549.1 290h19.2V365h-19.2Z"/><path class="cap" d="M522.1 133h41.9v6h-41.9Z"/><path class="cap" d="M518.8 213h48.3v6h-48.3Z"/><path class="cap" d="M524.7 40h36.5v7h-36.5Z"/><path class="tow" d="M882.7 46h28.5V136h-28.5ZM879.1 136h35.9V216h-35.9ZM875.8 216h42.3V290h-42.3ZM871.7 290h50.6V365h-50.6Z"/><path class="towd" d="M900.4 46h10.8V136h-10.8ZM901.3 136h13.6V216h-13.6ZM902.1 216h16.1V290h-16.1ZM903.1 290h19.2V365h-19.2Z"/><path class="cap" d="M876.1 133h41.9v6h-41.9Z"/><path class="cap" d="M872.8 213h48.3v6h-48.3Z"/><path class="cap" d="M878.7 40h36.5v7h-36.5Z"/><path class="tow" d="M1235.7 46h28.5V136h-28.5ZM1232.1 136h35.9V216h-35.9ZM1228.8 216h42.3V290h-42.3ZM1224.7 290h50.6V365h-50.6Z"/><path class="towd" d="M1253.4 46h10.8V136h-10.8ZM1254.3 136h13.6V216h-13.6ZM1255.1 216h16.1V290h-16.1ZM1256.1 290h19.2V365h-19.2Z"/><path class="cap" d="M1229.1 133h41.9v6h-41.9Z"/><path class="cap" d="M1225.8 213h48.3v6h-48.3Z"/><path class="cap" d="M1231.7 40h36.5v7h-36.5Z"/><g class="van" style="--from:-171px;--to:1250px"><g transform="translate(366 290) scale(1.15)"><path class="tag" d="M-62-72H62a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H5l-5 6-5-6H-62a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5Z"/><text class="tagt" y="-52" text-anchor="middle">review_request</text><path class="vb" d="M-26-30H10v24H-26Z"/><path class="vc" d="M10-24H20l8 9v9H10Z"/><path class="vw" d="M13-21h6l5 7H13Z"/><path class="ve" d="M-18-24H2v12H-18ZM-18-24-8-16 2-24"/><circle class="tyre" cx="-15" cy="-5" r="5"/><circle class="tyre" cx="17" cy="-5" r="5"/></g></g><path class="pier" d="M101 365h178l6 64h-190Z"/><path class="pierd" d="M95 429h190l-.7-9h-188.6Z"/><path class="wake" d="M81 429h218"/><text class="nm" x="190" y="403" font-size="27" text-anchor="middle">Claude Code</text><path class="pier" d="M454 365h178l6 64h-190Z"/><path class="pierd" d="M448 429h190l-.7-9h-188.6Z"/><path class="wake" d="M434 429h218"/><text class="nm" x="543" y="403" font-size="27" text-anchor="middle">Antigravity</text><path class="pier" d="M808 365h178l6 64h-190Z"/><path class="pierd" d="M802 429h190l-.7-9h-188.6Z"/><path class="wake" d="M788 429h218"/><text class="nm" x="897" y="403" font-size="27" text-anchor="middle">Codex CLI</text><path class="pier" d="M1161 365h178l6 64h-190Z"/><path class="pierd" d="M1155 429h190l-.7-9h-188.6Z"/><path class="wake" d="M1141 429h218"/><text class="nm" x="1250" y="403" font-size="27" text-anchor="middle">Gemini CLI</text></svg>
+      <svg class="bridge tall" viewBox="0 0 480 330" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A suspension bridge with four towers named Claude Code, Antigravity, Codex CLI and Gemini CLI. A van labelled handoff drives across it."><defs><linearGradient id="w-tall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="w1"/><stop offset="1" class="w2"/></linearGradient></defs><path class="h1" d="M0 199C58 153 96 163 149 209S250 236 288 219S384 143 480 186V252H0Z"/><path class="h2" d="M0 229C48 209 82 219 130 252H0ZM480 202C422 196 384 239 336 252H480Z"/><rect y="252" width="480" height="78" fill="url(#w-tall)"/><path class="refl" d="M48 281h24l6 78h-36Z"/><path class="refl" d="M168 281h24l6 78h-36Z"/><path class="refl" d="M288 281h24l6 78h-36Z"/><path class="refl" d="M408 281h24l6 78h-36Z"/><path class="glint" d="M14 261h24M80 275h14M146 268h29M212 295h19M277 264h14M343 285h29M409 307h24M475 272h19M60 300h14M126 318h24"/><path class="hang" d="M0 168V180M9 166V180M17 158V180M26 146V180M34 129V180M43 107V180M51 80V180M69 80V180M77 107V180M86 129V180M94 146V180M103 158V180M111 166V180M120 168V180M129 166V180M137 158V180M146 146V180M154 129V180M163 107V180M171 80V180M189 80V180M197 107V180M206 129V180M214 146V180M223 158V180M231 166V180M240 168V180M249 166V180M257 158V180M266 146V180M274 129V180M283 107V180M291 80V180M309 80V180M317 107V180M326 129V180M334 146V180M343 158V180M351 166V180M360 168V180M369 166V180M377 158V180M386 146V180M394 129V180M403 107V180M411 80V180M429 80V180M437 107V180M446 129V180M454 146V180M463 158V180M471 166V180M480 168V180"/><path class="deck" d="M0 180H480v9H0Z"/><path class="deckd" d="M0 189H480v6H0Z"/><path class="truss" d="M0 196l5 -6 5 6M10 196l5 -6 5 6M20 196l5 -6 5 6M30 196l5 -6 5 6M40 196l5 -6 5 6M50 196l5 -6 5 6M60 196l5 -6 5 6M70 196l5 -6 5 6M80 196l5 -6 5 6M90 196l5 -6 5 6M100 196l5 -6 5 6M110 196l5 -6 5 6M120 196l5 -6 5 6M130 196l5 -6 5 6M140 196l5 -6 5 6M150 196l5 -6 5 6M160 196l5 -6 5 6M170 196l5 -6 5 6M180 196l5 -6 5 6M190 196l5 -6 5 6M200 196l5 -6 5 6M210 196l5 -6 5 6M220 196l5 -6 5 6M230 196l5 -6 5 6M240 196l5 -6 5 6M250 196l5 -6 5 6M260 196l5 -6 5 6M270 196l5 -6 5 6M280 196l5 -6 5 6M290 196l5 -6 5 6M300 196l5 -6 5 6M310 196l5 -6 5 6M320 196l5 -6 5 6M330 196l5 -6 5 6M340 196l5 -6 5 6M350 196l5 -6 5 6M360 196l5 -6 5 6M370 196l5 -6 5 6M380 196l5 -6 5 6M390 196l5 -6 5 6M400 196l5 -6 5 6M410 196l5 -6 5 6M420 196l5 -6 5 6M430 196l5 -6 5 6M440 196l5 -6 5 6M450 196l5 -6 5 6M460 196l5 -6 5 6M470 196l5 -6 5 6"/><path class="cable" d="M-60 48Q0 288 60 48M60 48Q120 288 180 48M180 48Q240 288 300 48M300 48Q360 288 420 48M420 48Q480 288 540 48"/><path class="tow" d="M53.8 34h12.4V92h-12.4ZM52.2 92h15.6V138h-15.6ZM50.8 138h18.4V180h-18.4ZM49.0 180h22.0V220h-22.0Z"/><path class="towd" d="M61.5 34h4.7V92h-4.7ZM61.9 92h5.9V138h-5.9ZM62.2 138h7.0V180h-7.0ZM62.6 180h8.4V220h-8.4Z"/><path class="cap" d="M49.2 89h21.6v6h-21.6Z"/><path class="cap" d="M47.8 135h24.4v6h-24.4Z"/><path class="cap" d="M49.8 28h20.4v7h-20.4Z"/><path class="tow" d="M173.8 34h12.4V92h-12.4ZM172.2 92h15.6V138h-15.6ZM170.8 138h18.4V180h-18.4ZM169.0 180h22.0V220h-22.0Z"/><path class="towd" d="M181.5 34h4.7V92h-4.7ZM181.9 92h5.9V138h-5.9ZM182.2 138h7.0V180h-7.0ZM182.6 180h8.4V220h-8.4Z"/><path class="cap" d="M169.2 89h21.6v6h-21.6Z"/><path class="cap" d="M167.8 135h24.4v6h-24.4Z"/><path class="cap" d="M169.8 28h20.4v7h-20.4Z"/><path class="tow" d="M293.8 34h12.4V92h-12.4ZM292.2 92h15.6V138h-15.6ZM290.8 138h18.4V180h-18.4ZM289.0 180h22.0V220h-22.0Z"/><path class="towd" d="M301.5 34h4.7V92h-4.7ZM301.9 92h5.9V138h-5.9ZM302.2 138h7.0V180h-7.0ZM302.6 180h8.4V220h-8.4Z"/><path class="cap" d="M289.2 89h21.6v6h-21.6Z"/><path class="cap" d="M287.8 135h24.4v6h-24.4Z"/><path class="cap" d="M289.8 28h20.4v7h-20.4Z"/><path class="tow" d="M413.8 34h12.4V92h-12.4ZM412.2 92h15.6V138h-15.6ZM410.8 138h18.4V180h-18.4ZM409.0 180h22.0V220h-22.0Z"/><path class="towd" d="M421.5 34h4.7V92h-4.7ZM421.9 92h5.9V138h-5.9ZM422.2 138h7.0V180h-7.0ZM422.6 180h8.4V220h-8.4Z"/><path class="cap" d="M409.2 89h21.6v6h-21.6Z"/><path class="cap" d="M407.8 135h24.4v6h-24.4Z"/><path class="cap" d="M409.8 28h20.4v7h-20.4Z"/><g class="van" style="--from:-54px;--to:420px"><g transform="translate(120 180) scale(0.8)"><path class="tag" d="M-62-72H62a5 5 0 0 1 5 5v20a5 5 0 0 1-5 5H5l-5 6-5-6H-62a5 5 0 0 1-5-5v-20a5 5 0 0 1 5-5Z"/><text class="tagt" y="-52" text-anchor="middle">handoff</text><path class="vb" d="M-26-30H10v24H-26Z"/><path class="vc" d="M10-24H20l8 9v9H10Z"/><path class="vw" d="M13-21h6l5 7H13Z"/><path class="ve" d="M-18-24H2v12H-18ZM-18-24-8-16 2-24"/><circle class="tyre" cx="-15" cy="-5" r="5"/><circle class="tyre" cx="17" cy="-5" r="5"/></g></g><path class="pier" d="M13 220h94l6 58h-106Z"/><path class="pierd" d="M7 278h106l-.7-9h-104.6Z"/><path class="wake" d="M-7 278h134"/><text class="nm" x="60" y="242" font-size="17.5" text-anchor="middle">Claude</text><text class="nm" x="60" y="261" font-size="17.5" text-anchor="middle">Code</text><path class="pier" d="M133 220h94l6 58h-106Z"/><path class="pierd" d="M127 278h106l-.7-9h-104.6Z"/><path class="wake" d="M113 278h134"/><text class="nm" x="180" y="252" font-size="17.5" text-anchor="middle">Antigravity</text><path class="pier" d="M253 220h94l6 58h-106Z"/><path class="pierd" d="M247 278h106l-.7-9h-104.6Z"/><path class="wake" d="M233 278h134"/><text class="nm" x="300" y="242" font-size="17.5" text-anchor="middle">Codex</text><text class="nm" x="300" y="261" font-size="17.5" text-anchor="middle">CLI</text><path class="pier" d="M373 220h94l6 58h-106Z"/><path class="pierd" d="M367 278h106l-.7-9h-104.6Z"/><path class="wake" d="M353 278h134"/><text class="nm" x="420" y="242" font-size="17.5" text-anchor="middle">Gemini</text><text class="nm" x="420" y="261" font-size="17.5" text-anchor="middle">CLI</text></svg>
+    </section>
 
-        <div class="copyable install-bar">
-          <pre tabindex="0"><code id="hero-install-cmd">uv tool install git+https://github.com/jordanrburger/session-bridge &amp;&amp; session-bridge install</code></pre>
-          <span class="copy">
-            <button type="button" class="copy-button" command="--copy" commandfor="hero-install-cmd" aria-label="Copy install command">
-              <span class="icon icon-copy" aria-hidden="true"></span>
-              <span class="icon icon-check" aria-hidden="true"></span>
-            </button>
-            <span class="tip" role="status"></span>
-          </span>
-        </div>
+    <section class="water" id="handoffs">
+      <div class="wrap">
+        <h2>A handoff, start to finish</h2>
+        <p class="intro">You ask in plain words, such as “send this to Antigravity for review”, and your agent makes the calls. Here is the same exchange as shell commands.</p>
 
-        <ul class="stat-strip" aria-label="Project highlights">
-          <li><strong>25</strong><span>MCP tools</span></li>
-          <li><strong>0</strong><span>Runtime deps</span></li>
-          <li><strong>4</strong><span>Coding CLIs</span></li>
-          <li><strong>0700/0600</strong><span>Strict file modes</span></li>
-        </ul>
+        <ol class="exchange">
+          <li class="from-left">
+            <h3>Claude Code sends the work</h3>
+            <pre tabindex="0"><code>session-bridge send --to antigravity --from claude:3f2a91c8 \
+  --workspace ~/code/shop --kind review_request \
+  --subject "Ready for review" \
+  --body "Tests pass on feat/auth."</code></pre>
+          </li>
+          <li class="middle">
+            <h3>The bridge says whether anyone is there</h3>
+            <dl>
+              <div><dt><code>live_wakeup</code></dt><dd>The other agent is listening and gets it within about a second.</dd></div>
+              <div><dt><code>queued_for_next_turn</code></dt><dd>No listener is running. The message is saved and shown on that agent's next turn.</dd></div>
+            </dl>
+          </li>
+          <li class="from-right">
+            <h3>Antigravity sees it on its next turn</h3>
+            <pre tabindex="0"><code>[session-bridge] 1 new cross-agent message(s)
+waiting for antigravity.
+  - #1 (review_request) from claude:3f2a91c8: Ready for review</code></pre>
+          </li>
+          <li class="from-left">
+            <h3>The reply finds its own way back</h3>
+            <pre tabindex="0"><code>session-bridge send --from antigravity --reply-to 1 \
+  --body "Approved. One nit in session.py."</code></pre>
+          </li>
+        </ol>
+        <p class="note">A message sent with a workspace only shows up in that repo, so your other projects never see it.</p>
       </div>
     </section>
 
-    <section class="section" id="workflows">
-      <div class="container">
-        <h2>Interactive workflows</h2>
-        <p class="section-intro">
-          Start locally in under a minute, hand off work without colliding on git worktrees, route around rate limits,
-          or pair remote machines over A2A with scoped bearer tokens.
-        </p>
-
-        <div class="tabs" data-tabs>
-          <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Workflow examples">
-            <button type="button" role="tab" id="tab-quickstart" aria-selected="true" focusgroupstart>Quickstart</button>
-            <button type="button" role="tab" id="tab-handoff" aria-selected="false">4-CLI Handoff</button>
-            <button type="button" role="tab" id="tab-quota" aria-selected="false">Quota Routing</button>
-            <button type="button" role="tab" id="tab-a2a" aria-selected="false">A2A &amp; Doorbell</button>
-          </div>
-
-          <div class="tab-panels">
-            <div role="tabpanel" aria-labelledby="tab-quickstart" tabindex="0">
-              <div class="panel-inner">
-                <p>Install once, then register MCP configs, prompt hooks, and skills for whichever CLIs exist on your machine.</p>
-                <div class="copyable">
-                  <pre tabindex="0"><code id="code-quickstart">pipx install git+https://github.com/jordanrburger/session-bridge
-session-bridge install
-session-bridge doctor
-session-bridge status</code></pre>
-                  <span class="copy">
-                    <button type="button" class="copy-button" command="--copy" commandfor="code-quickstart" aria-label="Copy quickstart commands">
-                      <span class="icon icon-copy" aria-hidden="true"></span>
-                      <span class="icon icon-check" aria-hidden="true"></span>
-                    </button>
-                    <span class="tip" role="status"></span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div role="tabpanel" aria-labelledby="tab-handoff" hidden="until-found">
-              <div class="panel-inner">
-                <p>Track ownership in <code>bridge.db</code> and send repo-scoped messages that stay invisible to unrelated projects.</p>
-                <div class="copyable">
-                  <pre tabindex="0"><code id="code-handoff">session-bridge ledger-upsert auth-refactor \
-  --title "Refactor auth" --status needs_review --ball-with claude
-
-session-bridge send --to claude --from antigravity:abc12345 \
-  --workspace /path/to/repo --kind review_request \
-  --task auth-refactor --subject "Ready for review" \
-  --body "All tests pass on feat/auth."
-
-session-bridge wait-inbox --target claude --session def67890 --standby</code></pre>
-                  <span class="copy">
-                    <button type="button" class="copy-button" command="--copy" commandfor="code-handoff" aria-label="Copy handoff commands">
-                      <span class="icon icon-copy" aria-hidden="true"></span>
-                      <span class="icon icon-check" aria-hidden="true"></span>
-                    </button>
-                    <span class="tip" role="status"></span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div role="tabpanel" aria-labelledby="tab-quota" hidden="until-found">
-              <div class="panel-inner">
-                <p>Check remaining 5-hour and weekly windows across installed CLIs, then let the router pick or fail over automatically.</p>
-                <div class="copyable">
-                  <pre tabindex="0"><code id="code-quota">session-bridge budget
-session-bridge route --policy burn_expiring
-session-bridge wake --target auto --policy burn_expiring --prompt "Review PR #42"
-session-bridge wake --target claude --failover --policy most_headroom --prompt "Run tests"
-session-bridge report-limit claude --reset-in 1800 --note "5h window hit"</code></pre>
-                  <span class="copy">
-                    <button type="button" class="copy-button" command="--copy" commandfor="code-quota" aria-label="Copy quota routing commands">
-                      <span class="icon icon-copy" aria-hidden="true"></span>
-                      <span class="icon icon-check" aria-hidden="true"></span>
-                    </button>
-                    <span class="tip" role="status"></span>
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div role="tabpanel" aria-labelledby="tab-a2a" hidden="until-found">
-              <div class="panel-inner">
-                <p>Pair peers with SHA-256-hashed bearer tokens, stream SSE updates, and emit HMAC-SHA256 signed doorbell webhooks.</p>
-                <div class="copyable">
-                  <pre tabindex="0"><code id="code-a2a">session-bridge a2a-pair create laptop --allow-wake \
-  --targets codex gemini \
-  --doorbell-url https://laptop.example.com/doorbell
-
-session-bridge a2a-serve --host 127.0.0.1 --port 8765 \
-  --allow-wake --allow-push --public-url https://bridge.example.com
-
-session-bridge a2a-send --url http://127.0.0.1:8765 --to auto \
-  --policy burn_expiring --failover --stream --text "Review PR #42"</code></pre>
-                  <span class="copy">
-                    <button type="button" class="copy-button" command="--copy" commandfor="code-a2a" aria-label="Copy A2A and doorbell commands">
-                      <span class="icon icon-copy" aria-hidden="true"></span>
-                      <span class="icon icon-check" aria-hidden="true"></span>
-                    </button>
-                    <span class="tip" role="status"></span>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
+    <section class="plain">
+      <div class="wrap split">
+        <div>
+          <h2>Everyone works from the same page</h2>
+          <p><strong>Shared sessions.</strong> Any agent can list, search and read what another one did, including a short handoff summary, instead of you pasting transcripts between windows.</p>
+          <p><strong>One task list.</strong> Each task records its status, branch, worktree and whose turn it is. If two active tasks claim the same worktree, the bridge warns you.</p>
+          <p><strong>Built in to each agent.</strong> All of this is available through <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/mcp-tools.md">25 MCP tools</a>, plus a skill that teaches each agent when to use them.</p>
         </div>
-      </div>
-    </section>
-
-    <section class="section section-alt" id="architecture">
-      <div class="container">
-        <h2>How it fits together</h2>
-        <figure class="arch-figure">
-          <svg class="arch-svg" viewBox="0 0 880 260" role="img" aria-label="Architecture diagram showing Claude Code, Antigravity, Codex CLI, and Gemini CLI connecting to bridge.db via the MCP server, prompt hooks, and quota router, and to remote A2A peers via JSON-RPC, SSE, and signed doorbell webhooks.">
-            <g class="arch-lines" stroke-width="2" fill="none">
-              <path d="M190 42 C245 42, 240 130, 310 130"/>
-              <path d="M190 98 C240 98, 245 130, 310 130"/>
-              <path d="M190 156 C240 156, 245 130, 310 130"/>
-              <path d="M190 212 C245 212, 240 130, 310 130"/>
-              <path d="M550 130 L640 130"/>
-            </g>
-
-            <g class="arch-node">
-              <rect x="20" y="20" width="170" height="44" rx="10"/>
-              <text x="105" y="47" text-anchor="middle">Claude Code</text>
-            </g>
-            <g class="arch-node">
-              <rect x="20" y="76" width="170" height="44" rx="10"/>
-              <text x="105" y="103" text-anchor="middle">Antigravity</text>
-            </g>
-            <g class="arch-node">
-              <rect x="20" y="134" width="170" height="44" rx="10"/>
-              <text x="105" y="161" text-anchor="middle">Codex CLI</text>
-            </g>
-            <g class="arch-node">
-              <rect x="20" y="190" width="170" height="44" rx="10"/>
-              <text x="105" y="217" text-anchor="middle">Gemini CLI</text>
-            </g>
-
-            <g class="arch-hub">
-              <rect x="310" y="34" width="240" height="192" rx="14"/>
-              <text x="430" y="68" text-anchor="middle" class="hub-title">session-bridge core</text>
-              <text x="430" y="96" text-anchor="middle">SQLite WAL ledger (0600)</text>
-              <text x="430" y="122" text-anchor="middle">MCP stdio server (25 tools)</text>
-              <text x="430" y="148" text-anchor="middle">Direct &amp; repo-scoped hooks</text>
-              <text x="430" y="174" text-anchor="middle">Quota router &amp; failover</text>
-              <text x="430" y="200" text-anchor="middle">Honest live_wakeup tracking</text>
-            </g>
-
-            <g class="arch-node">
-              <rect x="640" y="64" width="220" height="132" rx="14"/>
-              <text x="750" y="100" text-anchor="middle" class="hub-title">A2A 0.3.0 Gateway</text>
-              <text x="750" y="126" text-anchor="middle">Scoped peer tokens (a2a-pair)</text>
-              <text x="750" y="150" text-anchor="middle">SSE streaming + cancel mirror</text>
-              <text x="750" y="174" text-anchor="middle">HMAC-SHA256 doorbell hooks</text>
-            </g>
-          </svg>
-          <figcaption>
-            Everything runs locally on Python 3.9+ standard library modules with zero external runtime packages.
-          </figcaption>
+        <figure class="ledger">
+          <table>
+            <caption>The task list, with example data</caption>
+            <thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Whose turn</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">auth-refactor<small>feat/auth</small></th><td>needs_review</td><td><b>antigravity</b></td></tr>
+              <tr><th scope="row">flaky-checkout-test<small>fix/checkout</small></th><td>in_progress</td><td><b>codex</b></td></tr>
+              <tr><th scope="row">invoice-export<small>feat/invoices</small></th><td>blocked</td><td><b>user</b></td></tr>
+              <tr><th scope="row">docs-refresh<small>docs/refresh</small></th><td>done</td><td>none</td></tr>
+            </tbody>
+          </table>
         </figure>
       </div>
     </section>
 
-    <section class="section" id="clients">
-      <div class="container">
-        <h2>Supported CLIs</h2>
-        <div class="table-wrap">
-          <table>
-            <caption>Capabilities registered automatically by <code>session-bridge install</code></caption>
-            <thead>
-              <tr>
-                <th scope="col">Client</th>
-                <th scope="col">Session Adapter</th>
-                <th scope="col">MCP Config</th>
-                <th scope="col">Prompt Hooks</th>
-                <th scope="col">Quota Telemetry</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">Claude Code</th>
-                <td>List, read, search</td>
-                <td><code>~/.claude.json</code></td>
-                <td><code>SessionStart</code>, <code>UserPromptSubmit</code></td>
-                <td>Transcript limit detection + cooldowns</td>
-              </tr>
-              <tr>
-                <th scope="row">Antigravity</th>
-                <td>List, read, search</td>
-                <td><code>~/.gemini/config/mcp_config.json</code></td>
-                <td><code>SessionStart</code>, <code>PreInvocation</code></td>
-                <td><code>agy usage --json</code> (5h &amp; weekly)</td>
-              </tr>
-              <tr>
-                <th scope="row">Codex CLI</th>
-                <td>List, read, search</td>
-                <td><code>~/.codex/config.toml</code></td>
-                <td>Not supported by client</td>
-                <td><code>rate_limits</code> in session JSONL</td>
-              </tr>
-              <tr>
-                <th scope="row">Gemini CLI</th>
-                <td>List, read, search</td>
-                <td><code>~/.gemini/settings.json</code></td>
-                <td><code>SessionStart</code>, <code>BeforeAgent</code></td>
-                <td>Exhaustion signals + daily estimate</td>
-              </tr>
-            </tbody>
-          </table>
+    <section class="sky" id="limits">
+      <div class="wrap">
+        <h2>When one agent runs out, another picks up</h2>
+        <p class="intro">Session Bridge checks how much of each subscription is left and routes work to whoever should take it. Try it with these example numbers.</p>
+        <div class="router" id="router">
+          <form class="controls">
+            <fieldset>
+              <legend>Choose by</legend>
+              <label><input type="radio" name="policy" id="p-most" value="most_headroom" checked><span>Most left</span></label>
+              <label><input type="radio" name="policy" id="p-burn" value="burn_expiring"><span>Resets soonest</span></label>
+              <label><input type="radio" name="policy" id="p-prio" value="priority"><span>My order</span></label>
+            </fieldset>
+            <label class="check"><input type="checkbox" id="limit-hit"> Claude Code has hit its limit</label>
+          </form>
+          <ul class="gauges" id="gauges">
+            <li><span class="who">Claude Code</span><span class="bar"><i style="width:52%"></i></span><span class="left">52% left, resets in 4 h</span></li>
+            <li class="picked"><span class="who">Antigravity</span><span class="bar"><i style="width:88%"></i></span><span class="left">88% left, resets in 3 h</span></li>
+            <li><span class="who">Codex CLI</span><span class="bar"><i style="width:64%"></i></span><span class="left">64% left, resets in 1 h 40 min</span></li>
+            <li><span class="who">Gemini CLI</span><span class="bar none"></span><span class="left">Unknown, so ranked last</span></li>
+          </ul>
+          <p class="verdict" id="verdict" aria-live="polite"><strong>Antigravity</strong> takes it: it has the most left.</p>
+          <div class="command">
+            <pre tabindex="0"><code id="cmd-route">session-bridge wake --target auto --policy most_headroom --prompt "Review PR #42"</code></pre>
+            <button type="button" class="copy" data-copy="cmd-route" aria-label="Copy routing command">Copy</button>
+          </div>
+        </div>
+        <p class="fine">The numbers come from each tool's own usage data where it exists. When there isn't any, the bridge says “unknown” and doesn't guess. <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/quota-routing.md">How routing works</a></p>
+      </div>
+    </section>
+
+    <section class="plain" id="clients">
+      <div class="wrap">
+        <h2>Four agents, one setup command</h2>
+        <p class="intro"><code>session-bridge install</code> finds the agents you have and connects each one. It adds a server entry, a skill and, where the agent supports them, hooks that announce new messages.</p>
+        <table class="stack">
+          <thead><tr><th scope="col">Agent</th><th scope="col">Announces messages</th><th scope="col">Knows its usage from</th><th scope="col">Config it edits</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Claude Code</th><td data-l="Announces">At session start and on each prompt</td><td data-l="Usage">Limit messages in its transcripts</td><td data-l="Config"><code>~/.claude.json</code></td></tr>
+            <tr><th scope="row">Antigravity</th><td data-l="Announces">At session start and before each turn</td><td data-l="Usage">Its own 5-hour and weekly report</td><td data-l="Config"><code>~/.gemini/config/mcp_config.json</code></td></tr>
+            <tr><th scope="row">Codex CLI</th><td data-l="Announces">No hooks, so ask it to check its inbox</td><td data-l="Usage">Rate limits saved in its sessions</td><td data-l="Config"><code>~/.codex/config.toml</code></td></tr>
+            <tr><th scope="row">Gemini CLI</th><td data-l="Announces">At session start and before each turn</td><td data-l="Usage">Limit errors, plus a daily estimate if you set your allowance</td><td data-l="Config"><code>~/.gemini/settings.json</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="water" id="security">
+      <div class="wrap">
+        <h2>It stays on your machine unless you open the gate</h2>
+        <div class="split top">
+          <div>
+            <p><strong>Local by default.</strong> Messages and tasks live in one SQLite file that only your user account can read.</p>
+            <p><strong>Sessions are read-only.</strong> The bridge reads other agents' transcripts and never changes them. It refuses any path that leads outside their own folders.</p>
+            <p><strong>Nothing extra to trust.</strong> There are no runtime dependencies, only the Python standard library.</p>
+          </div>
+          <div>
+            <p><strong>Other machines, by invitation.</strong> An optional gateway speaks the A2A protocol, so an agent elsewhere can send you work. Each peer gets its own token, and you choose which agents it may reach and whether it may start one.</p>
+            <div class="command">
+              <pre tabindex="0"><code id="cmd-a2a">session-bridge a2a-pair create laptop --targets codex gemini
+session-bridge a2a-serve --port 8765</code></pre>
+              <button type="button" class="copy" data-copy="cmd-a2a" aria-label="Copy gateway commands">Copy</button>
+            </div>
+            <p><a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md">Gateway guide</a> and <a href="https://github.com/jordanrburger/session-bridge/blob/main/SECURITY.md">security policy</a></p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="section section-alt" id="security">
-      <div class="container">
-        <h2>Security &amp; trust defaults</h2>
-        <ul class="feature-grid">
-          <li>
-            <h3>Canonical path confinement</h3>
-            <p>Every transcript, artifact, side-note, and project-root read resolves symlinks and rejects escapes outside canonical CLI directories.</p>
-          </li>
-          <li>
-            <h3>Strict file permissions</h3>
-            <p><code>~/.local/share/session-bridge</code> is enforced as <code>0700</code>, and <code>bridge.db</code>, <code>-wal</code>, <code>-shm</code>, and <code>LEDGER.md</code> are enforced as <code>0600</code>.</p>
-          </li>
-          <li>
-            <h3>Scoped A2A peer pairing</h3>
-            <p><code>a2a-pair</code> stores only SHA-256 hashes, enforces per-peer target allowlists and <code>allow_wake</code> gates, and redacts unauthenticated Agent Cards.</p>
-          </li>
-          <li>
-            <h3>Untrusted-peer framing</h3>
-            <p>Inbound A2A wake prompts carry explicit external-context framing so remote messages are never treated as privileged local commands.</p>
-          </li>
-        </ul>
+    <section class="orange" id="install">
+      <div class="wrap split top">
+        <div>
+          <h2>Set it up</h2>
+          <p>Add <code>--dry-run</code> to the install step to see every change first. <code>session-bridge uninstall</code> takes it all back out and keeps your messages and tasks.</p>
+          <p>Something off? <code>session-bridge doctor</code> checks the setup, and the <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/troubleshooting.md">troubleshooting guide</a> covers the common problems.</p>
+        </div>
+        <div>
+          <div class="command">
+            <pre tabindex="0"><code id="cmd-install"># with uv
+uv tool install git+https://github.com/jordanrburger/session-bridge
+# or with pipx
+pipx install git+https://github.com/jordanrburger/session-bridge
 
-        <div class="cta-box">
-          <h2>Ready to contribute?</h2>
-          <p>
-            Pick up an open starter issue — docs, validation bugs, and small enhancements are labeled and ready to claim.
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-primary" href="https://github.com/jordanrburger/session-bridge/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">Browse good first issues</a>
-            <a class="btn btn-secondary" href="https://github.com/jordanrburger/session-bridge/blob/main/CONTRIBUTING.md">Read CONTRIBUTING.md</a>
+session-bridge install
+session-bridge doctor</code></pre>
           </div>
+          <p><a href="https://github.com/jordanrburger/session-bridge/tree/main/docs/examples">Try the demos</a> first if you'd rather not touch your real setup. They run in a temporary folder.</p>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container footer-inner">
-      <p>MIT Licensed · Built with pure Python 3.9+ stdlib.</p>
-      <ul class="footer-links">
-        <li><a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/quota-routing.md">Quota Routing</a></li>
-        <li><a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md">A2A Guide</a></li>
-        <li><a href="https://github.com/jordanrburger/session-bridge/blob/main/SECURITY.md">Security</a></li>
-        <li><a href="https://github.com/jordanrburger/session-bridge/blob/main/CHANGELOG.md">Changelog</a></li>
-      </ul>
-    </div>
+  <footer>
+    <p>Want to help? Start with a <a href="https://github.com/jordanrburger/session-bridge/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">good first issue</a> and the <a href="https://github.com/jordanrburger/session-bridge/blob/main/CONTRIBUTING.md">contributing guide</a>.</p>
+    <p><a href="https://github.com/jordanrburger/session-bridge">Source on GitHub</a> <a href="https://github.com/jordanrburger/session-bridge/blob/main/CHANGELOG.md">Changelog</a> <a href="https://github.com/jordanrburger/session-bridge/blob/main/LICENSE">MIT license</a></p>
   </footer>
 
   <script src="app.js" defer></script>

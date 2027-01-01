@@ -39,6 +39,12 @@ def test_list_claude_sessions_rejects_non_positive_limit() -> None:
             claude.list_claude_sessions(limit=limit)
 
 
+def test_search_claude_sessions_rejects_non_positive_limit() -> None:
+    for limit in (0, -1):
+        with pytest.raises(ValueError, match="limit must be >= 1"):
+            claude.search_claude_sessions("parser", limit=limit)
+
+
 def test_antigravity_adapter(tmp_home) -> None:
     home = tmp_home["home"]
     seed_antigravity_session(home)
@@ -181,10 +187,11 @@ def test_list_codex_sessions_rejects_non_positive_limit() -> None:
         else:
             raise AssertionError(f"limit={limit} should have raised ValueError")
 
-def test_search_claude_sessions_rejects_non_positive_limit() -> None:
-    assert claude.search_claude_sessions("parser", limit=0) == {
-        "error": "limit must be at least 1"
-    }
-    assert claude.search_claude_sessions("parser", limit=-1) == {
-        "error": "limit must be at least 1"
-    }
+def test_list_antigravity_sessions_rejects_non_positive_limit() -> None:
+    for limit in (0, -1, -3):
+        try:
+            antigravity.list_antigravity_sessions(limit=limit)
+        except ValueError as exc:
+            assert str(exc) == "limit must be >= 1"
+        else:
+            raise AssertionError(f"limit={limit} should have raised ValueError")

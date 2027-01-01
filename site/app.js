@@ -1,161 +1,88 @@
 (() => {
   "use strict";
 
-  // --- Two-state color-scheme toggle (follows dark-mode-toggle guidance) ---
-  const metaScheme = document.querySelector('meta[name="color-scheme"]');
-  const themeBtn = document.getElementById("theme-toggle");
+  // Theme: follow the system until the visitor picks the other one.
+  const meta = document.querySelector('meta[name="color-scheme"]');
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+  const apply = (value) => {
+    meta.content = value === "light" || value === "dark" ? value : "light dark";
+  };
 
-  function getRenderedScheme() {
-    if (metaScheme.content === "dark" || metaScheme.content === "light") {
-      return metaScheme.content;
-    }
-    return systemDark.matches ? "dark" : "light";
-  }
-
-  function applyStoredScheme(value) {
-    metaScheme.content = value === "light" || value === "dark" ? value : "light dark";
-  }
-
-  if (themeBtn && metaScheme) {
-    themeBtn.addEventListener("click", () => {
-      const target = getRenderedScheme() === "dark" ? "light" : "dark";
-      const systemValue = systemDark.matches ? "dark" : "light";
-      try {
-        if (target === systemValue) {
-          localStorage.removeItem("color-scheme");
-          applyStoredScheme("light dark");
-        } else {
-          localStorage.setItem("color-scheme", target);
-          applyStoredScheme(target);
-        }
-      } catch {
-        applyStoredScheme(target === systemValue ? "light dark" : target);
-      }
-    });
-
-    window.addEventListener("storage", (event) => {
-      if (event.key === "color-scheme") {
-        applyStoredScheme(event.newValue);
-      }
-    });
-  }
-
-  // --- Copy buttons (Invoker Commands + single fallback path) ---
-  const timers = new WeakMap();
-  let lastMessage = "";
-
-  function reportCopy(button, ok) {
-    const tip = button.nextElementSibling;
-    if (!tip) return;
-    clearTimeout(timers.get(button));
-    button.removeAttribute("data-copied");
-    button.removeAttribute("data-failed");
-    let message = ok ? "Copied" : "Copy failed";
-    if (message === lastMessage) message += "\u00A0";
-    lastMessage = message;
-    tip.textContent = "";
-    void button.offsetWidth;
-    button.setAttribute(ok ? "data-copied" : "data-failed", "");
-    requestAnimationFrame(() => {
-      tip.textContent = message;
-    });
-    timers.set(
-      button,
-      setTimeout(() => {
-        button.removeAttribute("data-copied");
-        button.removeAttribute("data-failed");
-        tip.textContent = "";
-      }, 2000)
-    );
-  }
-
-  async function copyFromTarget(button, target) {
-    const text = target.matches("input, textarea")
-      ? target.value
-      : target.innerText.trim();
-    if (!text) return;
+  document.getElementById("theme-toggle").addEventListener("click", () => {
+    const system = systemDark.matches ? "dark" : "light";
+    const current = meta.content === "light dark" ? system : meta.content;
+    const next = current === "dark" ? "light" : "dark";
+    apply(next === system ? null : next);
     try {
-      await navigator.clipboard.writeText(text);
-      reportCopy(button, true);
-    } catch {
-      reportCopy(button, false);
-    }
-  }
-
-  if ("CommandEvent" in window) {
-    document.addEventListener(
-      "command",
-      (event) => {
-        if (event.command === "--copy" && event.source && event.target) {
-          copyFromTarget(event.source, event.target);
-        }
-      },
-      true
-    );
-  } else {
-    document.addEventListener("click", (event) => {
-      if (event.defaultPrevented) return;
-      const button = event.target.closest('button[command="--copy"]');
-      if (!button) return;
-      const target = document.getElementById(button.getAttribute("commandfor") || "");
-      if (target) copyFromTarget(button, target);
-    });
-  }
-
-  // --- Accessible tabs (focusgroup + hidden="until-found" + beforematch) ---
-  const hasFocusGroup = Object.hasOwn(HTMLElement.prototype, "focusGroup");
-
-  document.querySelectorAll("[data-tabs]").forEach((root) => {
-    const tabs = Array.from(root.querySelectorAll('[role="tab"]'));
-    const panels = Array.from(root.querySelectorAll('[role="tabpanel"]'));
-
-    function selectTab(selected, { moveFocus = false } = {}) {
-      tabs.forEach((tab, idx) => {
-        const isActive = tab === selected;
-        tab.setAttribute("aria-selected", String(isActive));
-        tab.toggleAttribute("focusgroupstart", isActive);
-        if (!hasFocusGroup) {
-          tab.tabIndex = isActive ? 0 : -1;
-        }
-        const panel = panels[idx];
-        if (panel) {
-          if (isActive) {
-            panel.hidden = false;
-            panel.tabIndex = 0;
-          } else {
-            panel.hidden = "until-found";
-            panel.removeAttribute("tabindex");
-          }
-        }
-      });
-      selected.scrollIntoView({ block: "nearest", inline: "nearest" });
-      if (moveFocus) selected.focus();
-    }
-
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => selectTab(tab));
-      if (!hasFocusGroup) {
-        tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
-        tab.addEventListener("keydown", (event) => {
-          const idx = tabs.indexOf(tab);
-          let nextIdx = -1;
-          if (event.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
-          else if (event.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
-          else if (event.key === "Home") nextIdx = 0;
-          else if (event.key === "End") nextIdx = tabs.length - 1;
-          if (nextIdx >= 0) {
-            event.preventDefault();
-            selectTab(tabs[nextIdx], { moveFocus: true });
-          }
-        });
-      }
-    });
-
-    panels.forEach((panel, idx) => {
-      panel.addEventListener("beforematch", () => {
-        if (tabs[idx]) selectTab(tabs[idx]);
-      });
-    });
+      if (next === system) localStorage.removeItem("color-scheme");
+      else localStorage.setItem("color-scheme", next);
+    } catch {}
   });
+  window.addEventListener("storage", (event) => {
+    if (event.key === "color-scheme") apply(event.newValue);
+  });
+
+  // Copy buttons
+  for (const button of document.querySelectorAll("[data-copy]")) {
+    let timer;
+    const label = button.getAttribute("aria-label");
+    button.addEventListener("click", async () => {
+      let message = "Copied";
+      try {
+        await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+      } catch {
+        message = "Failed";
+      }
+      button.textContent = message;
+      button.setAttribute("aria-label", message);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.textContent = "Copy";
+        button.setAttribute("aria-label", label);
+      }, 2000);
+    });
+  }
+
+  // Routing demo. The ranking mirrors select_best_agent() in
+  // src/session_bridge/quota.py for these example numbers.
+  const agents = [
+    { name: "Claude Code", left: 52, resets: 240 },
+    { name: "Codex CLI", left: 64, resets: 100 },
+    { name: "Antigravity", left: 88, resets: 180 },
+    { name: "Gemini CLI", left: null, resets: null },
+  ]; // in the default priority order
+  const reasons = {
+    most_headroom: "it has the most left.",
+    burn_expiring: "its allowance resets soonest, so unused quota isn't wasted.",
+    priority: "it is the first available agent in your order.",
+  };
+  const router = document.getElementById("router");
+  const limitHit = document.getElementById("limit-hit");
+  const rows = [...document.querySelectorAll("#gauges li")];
+  const verdict = document.getElementById("verdict");
+
+  function pick(policy, claudeLimited) {
+    const ready = agents.filter((a) => !(claudeLimited && a.name === "Claude Code"));
+    if (policy === "priority") return ready[0];
+    const known = ready.filter((a) => a.left !== null);
+    return known.sort((a, b) => (policy === "burn_expiring" ? a.resets - b.resets : b.left - a.left))[0];
+  }
+
+  function update() {
+    const policy = router.querySelector("input[name=policy]:checked").value;
+    const chosen = pick(policy, limitHit.checked);
+    for (const row of rows) {
+      row.classList.toggle("picked", row.querySelector(".who").textContent === chosen.name);
+    }
+    rows[0].querySelector("i").style.width = limitHit.checked ? "0%" : "52%";
+    rows[0].querySelector(".left").textContent = limitHit.checked ? "Limit hit, back in 4 h" : "52% left, resets in 4 h";
+    const name = document.createElement("strong");
+    name.textContent = chosen.name;
+    verdict.replaceChildren(name, ` takes it: ${reasons[policy]}`);
+    document.getElementById("cmd-route").textContent =
+      `session-bridge wake --target auto --policy ${policy} --prompt "Review PR #42"`;
+  }
+  router.addEventListener("change", update);
+  router.querySelector("form").addEventListener("submit", (event) => event.preventDefault());
+  update(); // the browser may restore earlier choices on reload
 })();

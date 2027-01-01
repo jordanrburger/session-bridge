@@ -477,12 +477,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         mcp_server.run_mcp_server()
         return 0
     if ns.cmd == "install":
-        res = installer.install(
-            home=ns.home,
-            clients=ns.clients,
-            dry_run=ns.dry_run,
-            python_path=ns.python,
-        )
+        try:
+            res = installer.install(
+                home=ns.home,
+                clients=ns.clients,
+                dry_run=ns.dry_run,
+                python_path=ns.python,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
         if ns.json:
             print(json.dumps(res, indent=2))
         else:
@@ -496,12 +499,15 @@ def main(argv: Optional[List[str]] = None) -> int:
             _print_doctor_summary(res)
         return 0 if res["storage"]["permissions_ok"] else 1
     if ns.cmd == "uninstall":
-        res = installer.uninstall(
-            home=ns.home,
-            clients=ns.clients,
-            dry_run=ns.dry_run,
-            purge_data=ns.purge_data,
-        )
+        try:
+            res = installer.uninstall(
+                home=ns.home,
+                clients=ns.clients,
+                dry_run=ns.dry_run,
+                purge_data=ns.purge_data,
+            )
+        except ValueError as exc:
+            parser.error(str(exc))
         if ns.json:
             print(json.dumps(res, indent=2))
         else:

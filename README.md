@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/hero-banner.svg" alt="session-bridge connecting Claude Code, Antigravity, Codex CLI, and Gemini CLI through MCP, SQLite WAL, quota routing, and an A2A gateway with signed doorbell webhooks" width="100%">
+  <img src="https://raw.githubusercontent.com/jordanrburger/session-bridge/main/docs/assets/hero-banner.svg" alt="session-bridge connecting Claude Code, Antigravity, Codex CLI, and Gemini CLI through MCP, SQLite WAL, quota routing, and an A2A gateway with signed doorbell webhooks" width="100%">
 
   <p>
     <strong>Cross-agent MCP server, SQLite WAL task ledger, quota-aware router, and A2A gateway</strong><br>
@@ -8,21 +8,21 @@
 
   <p>
     <a href="https://github.com/jordanrburger/session-bridge/actions/workflows/ci.yml"><img src="https://github.com/jordanrburger/session-bridge/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-    <a href="https://pypi.org/"><img src="https://img.shields.io/badge/python-3.9%2B-3776ab?logo=python&logoColor=white" alt="Python 3.9+"></a>
+    <a href="https://pypi.org/project/session-bridge-hub/"><img src="https://img.shields.io/badge/python-3.9%2B-3776ab?logo=python&logoColor=white" alt="Python 3.9+"></a>
     <img src="https://img.shields.io/badge/runtime%20deps-0%20(stdlib)-10b981" alt="Zero runtime dependencies">
     <img src="https://img.shields.io/badge/MCP%20tools-25-6366f1" alt="25 MCP tools">
     <img src="https://img.shields.io/badge/A2A-0.3.0%20%2B%20doorbell-0ea5e9" alt="A2A 0.3.0">
-    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-f59e0b" alt="MIT License"></a>
+    <a href="https://github.com/jordanrburger/session-bridge/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-f59e0b" alt="MIT License"></a>
   </p>
 
   <p>
     <a href="https://jordanrburger.github.io/session-bridge/"><strong>Website</strong></a> ·
     <a href="#quickstart">Quickstart</a> ·
     <a href="#architecture">Architecture</a> ·
-    <a href="docs/quota-routing.md">Quota Routing</a> ·
-    <a href="docs/a2a.md">A2A &amp; Doorbell Guide</a> ·
-    <a href="docs/examples/README.md">Demos</a> ·
-    <a href="CONTRIBUTING.md">Contribute</a>
+    <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/quota-routing.md">Quota Routing</a> ·
+    <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md">A2A &amp; Doorbell Guide</a> ·
+    <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/examples/README.md">Demos</a> ·
+    <a href="https://github.com/jordanrburger/session-bridge/blob/main/CONTRIBUTING.md">Contribute</a>
   </p>
 </div>
 
@@ -38,7 +38,7 @@ Switching between coding agents shouldn't mean copy-pasting transcripts, steppin
 - **Strict security defaults:** `0700` data directory, `0600` on `bridge.db` / `-wal` / `-shm` / `LEDGER.md`, and canonical root confinement rejecting symlink escapes and `..` traversal.
 
 <p align="center">
-  <img src="docs/assets/workflow-demo.svg" alt="Terminal demo of session-bridge budget, quota-aware wake routing, A2A peer pairing, and SSE streaming" width="100%">
+  <img src="https://raw.githubusercontent.com/jordanrburger/session-bridge/main/docs/assets/workflow-demo.svg" alt="Terminal demo of session-bridge budget, quota-aware wake routing, A2A peer pairing, and SSE streaming" width="100%">
 </p>
 
 ## Quickstart
@@ -46,10 +46,12 @@ Switching between coding agents shouldn't mean copy-pasting transcripts, steppin
 Install persistently with `uv` or `pipx` (recommended so hooks run a local binary without cold-start delays):
 
 ```bash
-uv tool install git+https://github.com/jordanrburger/session-bridge
+uv tool install session-bridge-hub
 # or
-pipx install git+https://github.com/jordanrburger/session-bridge
+pipx install session-bridge-hub
 ```
+
+The PyPI package is `session-bridge-hub`; the command it installs is `session-bridge`. If you installed v0.1.0 from GitHub, remove it first with `uv tool uninstall session-bridge` or `pipx uninstall session-bridge`. Your ledger is kept.
 
 Or from a local checkout:
 
@@ -73,7 +75,7 @@ session-bridge uninstall          # preserves ~/.local/share/session-bridge/brid
 session-bridge uninstall --purge-data
 ```
 
-Want to try it without touching your real home directory? See [the dry-run demos](docs/examples/README.md).
+Want to try it without touching your real home directory? See [the dry-run demos](https://github.com/jordanrburger/session-bridge/blob/main/docs/examples/README.md).
 
 ## Architecture
 
@@ -152,7 +154,7 @@ session-bridge report-limit claude --reset-in 1800 --note "5h window hit"
 session-bridge report-limit claude --clear
 ```
 
-Policies: `most_headroom` (default), `burn_expiring`, and `priority` (`SESSION_BRIDGE_AGENT_PRIORITY`). Full reference: [docs/quota-routing.md](docs/quota-routing.md).
+Policies: `most_headroom` (default), `burn_expiring`, and `priority` (`SESSION_BRIDGE_AGENT_PRIORITY`). Full reference: [docs/quota-routing.md](https://github.com/jordanrburger/session-bridge/blob/main/docs/quota-routing.md).
 
 ## A2A Gateway, Peer Pairing & Doorbell Webhooks
 
@@ -180,7 +182,7 @@ session-bridge a2a-cancel --url http://127.0.0.1:8765 <task-id> --mirror
 - Inbound A2A wake prompts carry an explicit untrusted-context framing header (`"trust_boundary": "untrusted_remote_context"`).
 - Doorbell webhooks (`--allow-push`) require `https://` for non-loopback hosts and sign payloads with HMAC-SHA256 (`X-Session-Bridge-Signature: sha256=...`).
 
-Full walkthrough: [docs/a2a.md](docs/a2a.md).
+Full walkthrough: [docs/a2a.md](https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md).
 
 ## MCP Tools (25 total)
 
@@ -197,12 +199,13 @@ Full walkthrough: [docs/a2a.md](docs/a2a.md).
 
 ## Documentation
 
-- [Website](https://jordanrburger.github.io/session-bridge/) — interactive quickstart, workflow tabs, and architecture overview
-- [A2A & Doorbell Walkthrough](docs/a2a.md)
-- [Quota Telemetry & Routing Guide](docs/quota-routing.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [Dry-Run Demos](docs/examples/README.md)
-- [Security Policy](SECURITY.md) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
+- [Website](https://jordanrburger.github.io/session-bridge/) — what it does, a worked handoff, and a routing demo
+- [A2A & Doorbell Walkthrough](https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md)
+- [MCP Tool Parameter Reference](https://github.com/jordanrburger/session-bridge/blob/main/docs/mcp-tools.md)
+- [Quota Telemetry & Routing Guide](https://github.com/jordanrburger/session-bridge/blob/main/docs/quota-routing.md)
+- [Troubleshooting](https://github.com/jordanrburger/session-bridge/blob/main/docs/troubleshooting.md)
+- [Dry-Run Demos](https://github.com/jordanrburger/session-bridge/blob/main/docs/examples/README.md)
+- [Security Policy](https://github.com/jordanrburger/session-bridge/blob/main/SECURITY.md) · [Changelog](https://github.com/jordanrburger/session-bridge/blob/main/CHANGELOG.md) · [Contributing](https://github.com/jordanrburger/session-bridge/blob/main/CONTRIBUTING.md)
 
 ## Security & Privacy
 
@@ -221,8 +224,8 @@ python scripts/privacy_scan.py --git-history
 
 ## Contributing
 
-Contributions are welcome! Browse open [`good first issue`](https://github.com/jordanrburger/session-bridge/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) items and read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR.
+Contributions are welcome! Browse open [`good first issue`](https://github.com/jordanrburger/session-bridge/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) items and read [CONTRIBUTING.md](https://github.com/jordanrburger/session-bridge/blob/main/CONTRIBUTING.md) before opening a PR.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/jordanrburger/session-bridge/blob/main/LICENSE).

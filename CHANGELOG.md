@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+First release on PyPI, as `session-bridge-hub`. The commands are still
+`session-bridge` and `session-bridge-mcp`. If you installed v0.1.0 from GitHub,
+run `uv tool uninstall session-bridge` or `pipx uninstall session-bridge` before
+installing the new package.
+
 ### Added
 
 - Scoped A2A peer pairing (`session-bridge a2a-pair create | list | revoke`) with
@@ -16,21 +23,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   wake, signed HMAC-SHA256 doorbell webhooks (`--allow-push`), SSE client
   streaming (`a2a-send --stream`), and `a2a-cancel --mirror` / `a2a_cancel_task`
   (25 MCP tools total).
-- Experimental A2A support: an inbound gateway (`a2a-serve`, Agent Card at
-  `/.well-known/agent-card.json`, JSON-RPC `message/send`, SSE `message/stream`,
-  `tasks/get`, `tasks/cancel`, `tasks/list`) and outbound MCP client tools
-  (`a2a_discover`, `a2a_send_task`, `a2a_get_task`, `a2a_cancel_task`) that
-  mirror remote task progress into the local ledger.
 - Quota telemetry, auto-routing, and rate-limit failover across connected
   coding CLIs (`bridge_get_budgets`, `bridge_report_limit`, `bridge_route_task`).
-- App surface-aware wake modes and the `agy-dispatcher` wake-request dispatcher
-  for Antigravity conversations.
-- Symmetric peer waking between Antigravity and Claude Code, with honest
-  `live_wakeup` vs `queued_for_next_turn` delivery reporting.
 - `docs/quota-routing.md` guide covering the quota readers, routing policies,
   and failover behavior.
+- `session-bridge ack` command, and `route --fail-if-none` for scripts that need
+  a non-zero exit when no agent is available.
+- `docs/mcp-tools.md` parameter reference for all 25 MCP tools, plus
+  troubleshooting, A2A, and dry-run demo guides.
 
-## [0.1.0]
+### Fixed
+
+- Concurrent partial task updates no longer overwrite each other's fields.
+- `uninstall --clients all` now covers every client, and an unknown `--clients`
+  value is reported as a usage error.
+- Invalid limits, message IDs, status filters, inbox targets, ports, timeouts,
+  quota values, and routing priorities are rejected instead of silently accepted.
+- An unreadable Antigravity brain directory is skipped instead of failing the
+  whole listing.
+- Process liveness checks and file-mode checks work on Windows.
+
+## [0.1.0] - 2026-12-18
 
 ### Added
 
@@ -47,3 +60,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hooks, and packaged `session-handoff` skill for each detected CLI.
 - Strict security defaults: `0700` data directory, `0600` ledger files, and
   canonical root confinement rejecting symlink escapes and `..` traversal.
+- Experimental A2A support: an inbound gateway (`a2a-serve`, Agent Card at
+  `/.well-known/agent-card.json`, JSON-RPC `message/send`, SSE `message/stream`,
+  `tasks/get`, `tasks/cancel`, `tasks/list`) and outbound MCP client tools
+  (`a2a_discover`, `a2a_send_task`, `a2a_get_task`) that
+  mirror remote task progress into the local ledger.
+- App surface-aware wake modes and the `agy-dispatcher` wake-request dispatcher
+  for Antigravity conversations.
+- Symmetric peer waking between Antigravity and Claude Code, with honest
+  `live_wakeup` vs `queued_for_next_turn` delivery reporting.
