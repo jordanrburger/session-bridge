@@ -10,7 +10,33 @@ from conftest import (
     seed_gemini_sessions,
 )
 
-from session_bridge.adapters import antigravity, claude, codex, format_turns, gemini, truncate
+from session_bridge.adapters import (
+    antigravity,
+    claude,
+    codex,
+    format_turns,
+    gemini,
+    summarize_tool_call,
+    truncate,
+)
+
+
+@pytest.mark.parametrize("command", ["   ", '""', '"', '" \t "', "\n\t"])
+def test_summarize_tool_call_blank_command(command) -> None:
+    assert summarize_tool_call("Bash", {"command": command}) == "[Bash]"
+
+
+def test_summarize_tool_call_blank_command_fallbacks() -> None:
+    assert summarize_tool_call("Bash", {"command": '""', "path": "test.py"}) == "[Bash: test.py]"
+    assert summarize_tool_call("Bash", {"CommandLine": "   ", "pattern": "needle"}) == "[Bash: needle]"
+    assert summarize_tool_call("Bash", {"cmd": '"'}) == "[Bash]"
+
+
+def test_summarize_tool_call_normal_commands() -> None:
+    assert summarize_tool_call("Bash", {"command": "ls -la"}) == "[Bash: ls -la]"
+    assert summarize_tool_call("Bash", {"command": '"ls -la"'}) == "[Bash: ls -la]"
+    assert summarize_tool_call("Bash", {"command": "ls\npwd"}) == "[Bash: ls]"
+    assert summarize_tool_call("Bash", {"command": "x" * 91}) == "[Bash: " + "x" * 87 + "...]"
 
 
 def test_claude_adapter(tmp_home) -> None:
