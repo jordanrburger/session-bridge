@@ -53,7 +53,7 @@
         <div>
           <p class="lead">Session Bridge connects Claude Code, Antigravity, Codex CLI and Gemini CLI on your machine. They can read each other's sessions, pass tasks along, and take over when one hits its usage limit.</p>
           <div class="command">
-            <pre tabindex="0"><code id="cmd-hero">uv tool install git+https://github.com/jordanrburger/session-bridge
+            <pre tabindex="0"><code id="cmd-hero">uv tool install session-bridge-hub
 session-bridge install</code></pre>
             <button type="button" class="copy" data-copy="cmd-hero" aria-label="Copy install commands">Copy</button>
           </div>
@@ -197,13 +197,14 @@ session-bridge a2a-serve --port 8765</code></pre>
           <h2>Set it up</h2>
           <p>Add <code>--dry-run</code> to the install step to see every change first. <code>session-bridge uninstall</code> takes it all back out and keeps your messages and tasks.</p>
           <p>Something off? <code>session-bridge doctor</code> checks the setup, and the <a href="https://github.com/jordanrburger/session-bridge/blob/main/docs/troubleshooting.md">troubleshooting guide</a> covers the common problems.</p>
+          <p>Coming from v0.1.0? Remove it first with <code>uv tool uninstall session-bridge</code> or <code>pipx uninstall session-bridge</code>. Your messages and tasks are kept.</p>
         </div>
         <div>
           <div class="command">
             <pre tabindex="0"><code id="cmd-install"># with uv
-uv tool install git+https://github.com/jordanrburger/session-bridge
+uv tool install session-bridge-hub
 # or with pipx
-pipx install git+https://github.com/jordanrburger/session-bridge
+pipx install session-bridge-hub
 
 session-bridge install
 session-bridge doctor</code></pre>
