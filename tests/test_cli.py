@@ -1,5 +1,6 @@
 """Exercise the public CLI with isolated configuration and ledger paths."""
 
+import argparse
 import json
 import os
 from pathlib import Path
@@ -158,3 +159,13 @@ def test_quota_parser_accepts_boundaries_and_normalizes_agents():
     ns = parser.parse_args(["report-limit", "claude", "--reset-in", "0.1", "--window-left", "0", "--weekly-left", "100"])
     assert (ns.reset_in, ns.window_left, ns.weekly_left) == (0.1, 0, 100)
     assert parser.parse_args(["route", "--min-headroom", "0"]).min_headroom == 0
+
+
+def test_all_commands_have_help():
+    parser = cli.build_parser()
+    commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    summaries = {a.dest: a.help for a in commands._choices_actions}
+    for name, command in commands.choices.items():
+        assert summaries.get(name), name
+        if name.startswith(("list-", "read-", "search-", "ledger-")) or name in {"send", "inbox", "wait-inbox"}:
+            assert command.description == summaries[name], name
