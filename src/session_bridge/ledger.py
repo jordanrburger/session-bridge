@@ -409,6 +409,10 @@ def list_tasks(
     clean_status = status.strip()
     if clean_status and clean_status not in VALID_TASK_STATUSES:
         raise ValueError(f"status must be one of {VALID_TASK_STATUSES}, got {clean_status!r}")
+    clean_ball = ball_with.strip().lower()
+    allowed_ball = valid_ball_with()
+    if clean_ball and clean_ball not in allowed_ball:
+        raise ValueError(f"ball_with must be one of {allowed_ball}, got {clean_ball!r}")
 
     _, db_path, ledger_md_path = _resolve_storage(data_dir)
     if not db_path.is_file():
@@ -425,9 +429,9 @@ def list_tasks(
             params.append(clean_status)
         elif not include_done and not slug:
             clauses.append("status != 'done'")
-        if ball_with:
+        if clean_ball:
             clauses.append("ball_with = ?")
-            params.append(ball_with.strip().lower())
+            params.append(clean_ball)
 
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         rows = [
