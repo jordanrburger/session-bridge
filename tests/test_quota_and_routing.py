@@ -30,6 +30,23 @@ def test_local_reset_clock_across_daylight_saving(monkeypatch: pytest.MonkeyPatc
         time.tzset()
 
 
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="requires time.tzset")
+@pytest.mark.parametrize(("hour", "minute", "expected_hour"), [(5, 0, 5), (5, 45, 6), (6, 15, 6)])
+def test_local_reset_clock_during_repeated_hour(
+    monkeypatch: pytest.MonkeyPatch, hour: int, minute: int, expected_hour: int
+) -> None:
+    utc = datetime.timezone.utc
+    now = datetime.datetime(2026, 11, 1, hour, minute, tzinfo=utc).timestamp()
+    expected = datetime.datetime(2026, 11, 1, expected_hour, 30, tzinfo=utc).timestamp()
+    try:
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "EST5EDT,M3.2.0/2,M11.1.0/2")
+            time.tzset()
+            assert quota.parse_reset_timestamp("Resets at 1:30am", now=now) == expected
+    finally:
+        time.tzset()
+
+
 def test_parse_reset_timestamp_and_detect_rate_limit() -> None:
     base_now = datetime.datetime(2026, 12, 19, 12, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
 

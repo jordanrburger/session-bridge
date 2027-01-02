@@ -264,10 +264,16 @@ def parse_reset_timestamp(text: str, *, now: Optional[float] = None) -> Optional
         # when converted to a timestamp, including a change in DST overnight.
         tz = datetime.timezone.utc if tz_label and tz_label.upper() == "UTC" else None
         ref_dt = datetime.datetime.fromtimestamp(ref_now, tz=tz)
-        candidate = ref_dt.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        if candidate.timestamp() <= ref_now:
-            candidate = candidate + datetime.timedelta(days=1)
-        return candidate.timestamp()
+        candidate = ref_dt.replace(hour=hour, minute=minute, second=0, microsecond=0, fold=0)
+        first = candidate.timestamp()
+        if first > ref_now:
+            return first
+        if tz is None:
+            # During fall-back the same local clock time can occur again today.
+            second = candidate.replace(fold=1).timestamp()
+            if second > ref_now and datetime.datetime.fromtimestamp(second) == candidate:
+                return second
+        return (candidate + datetime.timedelta(days=1)).timestamp()
 
     return None
 
