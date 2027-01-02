@@ -11,6 +11,7 @@ from .. import paths
 from . import format_turns, iso_from_mtime, summarize_tool_call, truncate
 
 SESSION_CTX_RE = re.compile(r"<session_context>.*?</session_context>\s*", re.DOTALL)
+SESSION_ID_HEAD_RE = re.compile(r'"sessionId"\s*:\s*"([^"]+)"')
 
 
 def _strip_gemini_context(text: str) -> str:
@@ -195,22 +196,36 @@ def _parse_gemini_session_file(path: Path, include_tool_details: bool = False) -
     }
 
 
-def list_gemini_sessions(
-    query: str = "",
-    cwd_filter: str = "",
-    limit: int = 25,
-    home: Optional[Path] = None,
-) -> Dict[str, Any]:
-    if limit < 1:
-        raise ValueError("limit must be >= 1")
-    roots = paths.gemini_roots(home)
+def _peek_gemini_session_id(path: Path) -> Optional[str]:
+    try:
+        with path.open("r", encoding="utf-8", errors="replace") as f:
+            head = f.read(4096)
+    except OSError:
+        return None
+    m = SESSION_ID_HEAD_RE.search(head)
+    return m.group(1) if m else None
+
+
+def _build_gemini_session(path: Path, mtime: float, cwd: str, parsed: Dict[str, Any]) -> Dict[str, Any]:
+    return {
+        "session_id": parsed["session_id"],
+        "title": parsed["title"],
+        "cwd": cwd,
+        "model": parsed["model"],
+        "turn_count": len(parsed["turns"]),
+        "updated_ts": mtime,
+        "updated_at": iso_from_mtime(mtime),
+        "transcript_path": str(path),
+        "transcript_kb": round(path.stat().st_size / 1024, 1),
+    }
+
+
+def _collect_gemini_candidates(roots: Dict[str, Path]) -> List[Tuple[float, Path, str]]:
     tmp_dir = roots["tmp_dir"]
     if not tmp_dir.is_dir():
-        return {"total_matched": 0, "sessions": []}
-
+        return []
     project_map = _load_project_map(roots)
     candidates: List[Tuple[float, Path, str]] = []
-
     for proj_dir in tmp_dir.iterdir():
         confined_proj = paths.resolve_confined_path(proj_dir, [tmp_dir], must_be_dir=True)
         if confined_proj is None:
@@ -229,25 +244,30 @@ def list_gemini_sessions(
                 candidates.append((confined_p.stat().st_mtime, confined_p, cwd))
             except OSError:
                 continue
-
     candidates.sort(key=lambda x: x[0], reverse=True)
+    return candidates
+
+
+def list_gemini_sessions(
+    query: str = "",
+    cwd_filter: str = "",
+    limit: int = 25,
+    home: Optional[Path] = None,
+) -> Dict[str, Any]:
+    if limit < 1:
+        raise ValueError("limit must be >= 1")
+    roots = paths.gemini_roots(home)
+    candidates = _collect_gemini_candidates(roots)
+    if not candidates:
+        return {"total_matched": 0, "sessions": []}
+
     by_sid: Dict[str, Dict[str, Any]] = {}
     for mtime, p, cwd in candidates[: max(limit * 3, 60)]:
         parsed = _parse_gemini_session_file(p)
         sid = parsed["session_id"]
         if sid in by_sid:
             continue
-        by_sid[sid] = {
-            "session_id": sid,
-            "title": parsed["title"],
-            "cwd": cwd,
-            "model": parsed["model"],
-            "turn_count": len(parsed["turns"]),
-            "updated_ts": mtime,
-            "updated_at": iso_from_mtime(mtime),
-            "transcript_path": str(p),
-            "transcript_kb": round(p.stat().st_size / 1024, 1),
-        }
+        by_sid[sid] = _build_gemini_session(p, mtime, cwd, parsed)
 
     q = query.strip().lower()
     cf = cwd_filter.strip().lower()
@@ -289,6 +309,27 @@ def _resolve_gemini_session(
     ]
     if len(exact) == 1:
         return exact[0], []
+
+    if not exact:
+        roots = paths.gemini_roots(home)
+        seen_ids = set()
+        matched: List[Dict[str, Any]] = []
+        for mtime, p, cwd in _collect_gemini_candidates(roots):
+            peeked = _peek_gemini_session_id(p)
+            if peeked is not None:
+                sid_low = peeked.lower()
+                if not (sid_low == sel or (len(sel) >= 6 and sid_low.startswith(sel))):
+                    continue
+            parsed = _parse_gemini_session_file(p)
+            sid = parsed["session_id"]
+            if sid in seen_ids:
+                continue
+            sid_low = sid.lower()
+            if sid_low == sel or (len(sel) >= 6 and sid_low.startswith(sel)):
+                seen_ids.add(sid)
+                matched.append(_build_gemini_session(p, mtime, cwd, parsed))
+        if len(matched) == 1:
+            return matched[0], []
 
     matches = [
         s for s in all_sessions
