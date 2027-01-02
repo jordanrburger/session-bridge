@@ -60,6 +60,22 @@ def test_list_tasks_rejects_invalid_status_with_or_without_storage(tmp_home) -> 
     assert [task["slug"] for task in ledger.list_tasks(status=" in_progress ", data_dir=data_dir)["tasks"]] == [
         "valid-task"
     ]
+
+
+def test_list_tasks_validates_ball_with_before_storage(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+
+    with pytest.raises(ValueError, match="ball_with must be one of"):
+        ledger.list_tasks(ball_with="bogus", data_dir=data_dir)
+    assert not (data_dir / "bridge.db").exists()
+
+    ledger.upsert_task(slug="claude-task", status="in_progress", ball_with="claude", data_dir=data_dir)
+    ledger.upsert_task(slug="codex-task", status="in_progress", ball_with="codex", data_dir=data_dir)
+
+    assert [t["slug"] for t in ledger.list_tasks(ball_with="Claude", data_dir=data_dir)["tasks"]] == [
+        "claude-task"
+    ]
+    assert len(ledger.list_tasks(ball_with="   ", data_dir=data_dir)["tasks"]) == 2
 def test_ack_rejects_nonpositive_ids(tmp_home) -> None:
     data_dir = tmp_home["data_dir"]
     for bad in ([-1], [0], [True], [1, -2]):
