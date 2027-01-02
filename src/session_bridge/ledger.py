@@ -947,11 +947,20 @@ def send_message(
             parent = dict(parent_row)
             if not rec:
                 parent_sender = str(parent.get("sender") or "").strip().lower()
-                if not parent_sender or parent_sender == "unknown":
+                clean_sender = sender.strip().lower()
+                if clean_sender and clean_sender != "unknown" and clean_sender == parent_sender:
+                    parent_recipient = str(parent.get("recipient") or "").strip().lower()
+                    if not parent_recipient:
+                        raise ValueError(
+                            f"Parent message #{clean_reply_to} has no recipient; pass recipient explicitly."
+                        )
+                    rec = parent_recipient
+                elif not parent_sender or parent_sender == "unknown":
                     raise ValueError(
                         f"Parent message #{clean_reply_to} has unknown sender; pass recipient explicitly."
                     )
-                rec = parent_sender
+                else:
+                    rec = parent_sender
             if not clean_slug:
                 clean_slug = str(parent.get("task_slug") or "").strip()
             parent_ws = str(parent.get("workspace") or "").strip()

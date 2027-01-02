@@ -525,3 +525,43 @@ def test_concurrent_cold_start_connect_and_writes(tmp_home) -> None:
     assert not errors, f"Concurrent cold-start errors: {errors!r}"
     inbox = ledger.check_inbox("claude", ack=False, limit=100, data_dir=data_dir)
     assert len(inbox["messages"]) == num_threads * writes_per_thread
+
+
+def test_reply_to_own_message_follows_up_original_recipient(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+    parent = ledger.send_message(
+        recipient="codex",
+        sender="claude",
+        subject="Review",
+        body="Please review",
+        data_dir=data_dir,
+    )
+    pid = int(parent["message_id"])
+
+    # Following up on your own message (case/whitespace-insensitive) goes to original recipient.
+    followup = ledger.send_message(
+        reply_to_id=pid,
+        sender=" Claude ",
+        body="Also check tests",
+        data_dir=data_dir,
+    )
+    assert followup["recipient"] == "codex"
+
+    # Replying to another agent's message still goes back to the original sender.
+    reply = ledger.send_message(
+        reply_to_id=pid,
+        sender="codex",
+        body="Looking now",
+        data_dir=data_dir,
+    )
+    assert reply["recipient"] == "claude"
+
+    # Explicit recipient still wins.
+    explicit = ledger.send_message(
+        recipient="gemini",
+        reply_to_id=pid,
+        sender="claude",
+        body="FYI",
+        data_dir=data_dir,
+    )
+    assert explicit["recipient"] == "gemini"
