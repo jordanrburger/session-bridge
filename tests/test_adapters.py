@@ -153,11 +153,20 @@ def test_truncate_non_positive_limit() -> None:
 
 
 def test_truncate_small_positive_and_boundary_limits() -> None:
-    assert truncate("hello", 1) == "\n... [truncated 4 chars]"
-    assert truncate("hello", 4) == "\n... [truncated 1 chars]"
+    assert truncate("hello", 1) == "\n... [truncated 5 chars]"
+    assert truncate("hello", 4) == "\n... [truncated 5 chars]"
     assert truncate("hello", 5) == "hello"
     assert truncate("hello", 10) == "hello"
-    assert truncate("a" * 50, 30) == "a" * 5 + "\n... [truncated 20 chars]"
+    assert truncate("a" * 50, 30) == "a" * 5 + "\n... [truncated 45 chars]"
+
+
+def test_truncate_reported_count_matches_removed_chars() -> None:
+    for length, limit in ((1000, 100), (500, 40), (50, 10)):
+        text = "x" * length
+        result = truncate(text, limit)
+        prefix, suffix = result.split("\n... [truncated ", 1)
+        reported = int(suffix.removesuffix(" chars]"))
+        assert len(prefix) + reported == len(text)
 
 
 def test_format_turns_non_positive_max_chars() -> None:
