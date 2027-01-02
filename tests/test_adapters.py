@@ -61,6 +61,24 @@ def test_antigravity_adapter(tmp_home) -> None:
     assert len(hits) == 1
 
 
+@pytest.mark.parametrize("limit", [0, -1])
+def test_search_antigravity_sessions_checks_limit_before_discovery(tmp_home, monkeypatch, limit) -> None:
+    def unexpected_discovery(home):
+        pytest.fail("invalid limits should not trigger session discovery")
+
+    monkeypatch.setattr(antigravity.paths, "antigravity_app_dirs", unexpected_discovery)
+    with pytest.raises(ValueError, match="limit must be >= 1"):
+        antigravity.search_antigravity_sessions("x", limit=limit, home=tmp_home["home"])
+
+
+def test_search_antigravity_sessions_accepts_limit_one(tmp_home) -> None:
+    home = tmp_home["home"]
+    seed_antigravity_session(home)
+    hits = antigravity.search_antigravity_sessions("JWT checks", limit=1, home=home)["hits"]
+    assert len(hits) == 1
+    assert hits[0]["title"] == "Build auth middleware"
+
+
 def test_list_antigravity_sessions_skips_unreadable_brain_dir(tmp_home, monkeypatch) -> None:
     home = tmp_home["home"]
     seed_antigravity_session(home)
