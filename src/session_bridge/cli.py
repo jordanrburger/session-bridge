@@ -12,6 +12,14 @@ from typing import Any, Dict, List, Optional
 from . import __version__, a2a, dispatcher, hook, installer, ledger, mcp_server, quota, wake
 from .adapters import antigravity, claude, codex, gemini
 
+WAKE_SUCCESS_STATUSES = frozenset({
+    "completed",
+    "spawned_background",
+    "dispatched",
+    "already_live_watcher",
+    "dry_run",
+})
+
 
 def _positive_seconds(value: str) -> float:
     seconds = float(value)
@@ -683,6 +691,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             exclude=ns.exclude,
         )
         print(json.dumps(res, indent=2))
+        return 0 if res.get("status") in WAKE_SUCCESS_STATUSES else 1
     elif ns.cmd == "agy-dispatcher":
         res = dispatcher.run_dispatcher(
             default_model=ns.model,
