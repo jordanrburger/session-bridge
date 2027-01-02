@@ -233,7 +233,11 @@ def test_a2a_multinode_stream_and_cancel(tmp_home) -> None:
         home=tmp_home["home"],
     ) as (_, url_b):
         def _reply_on_b() -> None:
-            time.sleep(0.15)
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                if ledger.check_inbox("codex", ack=False, data_dir=node_b_dir)["messages"]:
+                    break
+                time.sleep(0.05)
             ledger.send_message(
                 recipient="a2a:stream-e2e-1",
                 sender="codex:sess-b",
