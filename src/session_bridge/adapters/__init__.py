@@ -73,10 +73,12 @@ def summarize_tool_call(name: str, args: Any) -> str:
     cmd = args.get("command") or args.get("CommandLine") or args.get("cmd")
     pattern = args.get("pattern") or args.get("query")
     if cmd:
-        short_cmd = str(cmd).strip().strip('"').splitlines()[0]
-        if len(short_cmd) > 90:
-            short_cmd = short_cmd[:87] + "..."
-        return f"[{name}: {short_cmd}]"
+        command_text = str(cmd).strip().strip('"')
+        if command_text.strip():
+            short_cmd = command_text.splitlines()[0]
+            if len(short_cmd) > 90:
+                short_cmd = short_cmd[:87] + "..."
+            return f"[{name}: {short_cmd}]"
     if path:
         return f"[{name}: {path}]"
     if pattern:
