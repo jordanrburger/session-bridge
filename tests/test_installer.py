@@ -109,3 +109,48 @@ def test_doctor_rejects_home_that_is_a_file(tmp_path: Path) -> None:
     home_file.write_text("not a directory", encoding="utf-8")
     with pytest.raises(ValueError, match="must be a directory"):
         installer.doctor(home=home_file)
+
+
+def test_doctor_reports_verdict_and_missing(tmp_home, monkeypatch, capsys) -> None:
+    home = tmp_home["home"]
+
+    # Nothing present in isolated home -> all clients not_detected
+    doc_empty = installer.doctor(home=home)
+    for cname in installer.SUPPORTED_CLIENTS:
+        assert doc_empty["clients"][cname]["verdict"] == "not_detected"
+        assert doc_empty["clients"][cname]["missing"] == []
+
+    # Install all clients -> every client is ready (including codex with hooks=None)
+    installer.install(home=home, clients=["all"], python_path="/usr/bin/python3", binary_path="")
+    doc_ready = installer.doctor(home=home)
+    for cname in installer.SUPPORTED_CLIENTS:
+        assert doc_ready["clients"][cname]["verdict"] == "ready"
+        assert doc_ready["clients"][cname]["missing"] == []
+
+    # Remove Claude skill file -> incomplete with "skill" in missing and install hint printed
+    claude_skill = installer.paths.claude_roots(home)["skill_file"]
+    claude_skill.unlink()
+    doc_inc = installer.doctor(home=home)
+    assert doc_inc["clients"]["claude"]["verdict"] == "incomplete"
+    assert doc_inc["clients"]["claude"]["missing"] == ["skill"]
+    assert doc_inc["clients"]["codex"]["verdict"] == "ready"
+
+    assert cli.main(["doctor", "--home", str(home)]) == (0 if doc_inc["storage"]["permissions_ok"] else 1)
+    out = capsys.readouterr().out
+    assert "verdict=incomplete" in out
+    assert "session-bridge install --clients claude" in out
+
+    # Permission denied -> verdict is unknown
+    mcp_cfg = home / ".claude.json"
+    orig_exists = Path.exists
+
+    def _deny_claude_json(self: Path) -> bool:
+        if self == mcp_cfg:
+            raise PermissionError(1, "Operation not permitted", str(self))
+        return orig_exists(self)
+
+    monkeypatch.setattr(Path, "exists", _deny_claude_json)
+    doc_perm = installer.doctor(home=home)
+    assert doc_perm["clients"]["claude"]["mcp"] == "permission_denied"
+    assert doc_perm["clients"]["claude"]["verdict"] == "unknown"
+    assert doc_perm["clients"]["claude"]["missing"] == ["skill"]

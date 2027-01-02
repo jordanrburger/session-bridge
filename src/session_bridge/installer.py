@@ -673,6 +673,40 @@ def _mode_octal(path: Path) -> str:
         return "error"
 
 
+def _client_verdict(
+    detected: bool,
+    mcp: Any,
+    hooks: Any,
+    skill: Any,
+) -> Tuple[str, List[str]]:
+    if not detected:
+        return "not_detected", []
+    missing: List[str] = []
+    if mcp is False:
+        missing.append("mcp")
+    if hooks is not None and hooks != "permission_denied" and not hooks:
+        missing.append("hooks")
+    if skill is False:
+        missing.append("skill")
+    if "permission_denied" in (mcp, hooks, skill):
+        return "unknown", missing
+    if missing:
+        return "incomplete", missing
+    return "ready", []
+
+
+def _client_report(detected: bool, mcp: Any, hooks: Any, skill: Any) -> Dict[str, Any]:
+    verdict, missing = _client_verdict(detected, mcp, hooks, skill)
+    return {
+        "detected": detected,
+        "mcp": mcp,
+        "hooks": hooks,
+        "skill": skill,
+        "verdict": verdict,
+        "missing": missing,
+    }
+
+
 def doctor(home: Optional[Path] = None) -> Dict[str, Any]:
     h = _resolve_home(home)
     if h.exists() and not h.is_dir():
@@ -799,29 +833,9 @@ def doctor(home: Optional[Path] = None) -> Dict[str, Any]:
             "active_dispatchers": len(dispatchers),
         },
         "clients": {
-            "claude": {
-                "detected": detected["claude"],
-                "mcp": claude_mcp,
-                "hooks": claude_hooks,
-                "skill": _safe_is_file(c_r["skill_file"]),
-            },
-            "antigravity": {
-                "detected": detected["antigravity"],
-                "mcp": agy_mcp,
-                "hooks": agy_hooks,
-                "skill": _safe_is_file(a_r["skill_file"]),
-            },
-            "codex": {
-                "detected": detected["codex"],
-                "mcp": codex_mcp,
-                "hooks": None,
-                "skill": _safe_is_file(x_r["skill_file"]),
-            },
-            "gemini": {
-                "detected": detected["gemini"],
-                "mcp": gemini_mcp,
-                "hooks": gemini_hooks,
-                "skill": _safe_is_file(g_r["skill_file"]),
-            },
+            "claude": _client_report(detected["claude"], claude_mcp, claude_hooks, _safe_is_file(c_r["skill_file"])),
+            "antigravity": _client_report(detected["antigravity"], agy_mcp, agy_hooks, _safe_is_file(a_r["skill_file"])),
+            "codex": _client_report(detected["codex"], codex_mcp, None, _safe_is_file(x_r["skill_file"])),
+            "gemini": _client_report(detected["gemini"], gemini_mcp, gemini_hooks, _safe_is_file(g_r["skill_file"])),
         },
     }
