@@ -465,3 +465,63 @@ def test_task_update_preserves_concurrent_summary(tmp_home, monkeypatch):
     task = ledger.list_tasks(slug="handoff", data_dir=data_dir)["tasks"][0]
     assert task["next_step"] == "publish"
     assert task["summary"] == "reviewed"
+
+
+def test_connect_skips_redundant_wal_and_ddl_after_init(tmp_home, monkeypatch) -> None:
+    data_dir = tmp_home["data_dir"]
+    ledger.upsert_task(slug="init-check", status="in_progress", data_dir=data_dir)
+
+    conn, *_ = ledger._connect(data_dir)
+    try:
+        assert conn.execute("PRAGMA user_version").fetchone()[0] == 1
+        assert str(conn.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal"
+    finally:
+        conn.close()
+
+    traced_sql: list[str] = []
+    real_connect = sqlite3.connect
+
+    def traced_sqlite_connect(*args, **kwargs):
+        c = real_connect(*args, **kwargs)
+        c.set_trace_callback(traced_sql.append)
+        return c
+
+    monkeypatch.setattr(sqlite3, "connect", traced_sqlite_connect)
+    assert [t["slug"] for t in ledger.list_tasks(data_dir=data_dir)["tasks"]] == ["init-check"]
+    upper_sql = [stmt.upper() for stmt in traced_sql]
+    assert not any("PRAGMA JOURNAL_MODE=WAL" in s for s in upper_sql)
+    assert not any("CREATE TABLE" in s for s in upper_sql)
+    assert not any("ALTER TABLE" in s for s in upper_sql)
+
+
+def test_concurrent_cold_start_connect_and_writes(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+    num_threads = 6
+    writes_per_thread = 5
+    barrier = threading.Barrier(num_threads)
+    errors: list[BaseException] = []
+
+    def worker(idx: int) -> None:
+        try:
+            barrier.wait(timeout=5.0)
+            for seq in range(writes_per_thread):
+                ledger.send_message(
+                    recipient="claude",
+                    sender=f"antigravity:t{idx}",
+                    subject=f"msg-{idx}-{seq}",
+                    body="concurrent cold start",
+                    data_dir=data_dir,
+                )
+                ledger.list_tasks(data_dir=data_dir)
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(num_threads)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=15.0)
+
+    assert not errors, f"Concurrent cold-start errors: {errors!r}"
+    inbox = ledger.check_inbox("claude", ack=False, limit=100, data_dir=data_dir)
+    assert len(inbox["messages"]) == num_threads * writes_per_thread
