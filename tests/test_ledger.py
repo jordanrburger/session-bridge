@@ -525,3 +525,31 @@ def test_concurrent_cold_start_connect_and_writes(tmp_home) -> None:
     assert not errors, f"Concurrent cold-start errors: {errors!r}"
     inbox = ledger.check_inbox("claude", ack=False, limit=100, data_dir=data_dir)
     assert len(inbox["messages"]) == num_threads * writes_per_thread
+
+
+def test_send_message_rejects_blank_body_without_creating_db(tmp_home):
+    data_dir = tmp_home["data_dir"]
+    db_path = data_dir / "bridge.db"
+    for blank in ("", "  \n"):
+        with pytest.raises(ValueError, match="body must be non-empty"):
+            ledger.send_message(
+                recipient="codex",
+                sender="claude",
+                body=blank,
+                data_dir=data_dir,
+            )
+    assert not db_path.exists()
+
+
+def test_send_message_preserves_leading_spaces(tmp_home):
+    data_dir = tmp_home["data_dir"]
+    raw_body = "  keep leading spaces\n  and indentation"
+    ledger.send_message(
+        recipient="codex",
+        sender="claude",
+        body=raw_body,
+        data_dir=data_dir,
+    )
+    inbox = ledger.check_inbox("codex", ack=False, data_dir=data_dir)
+    assert len(inbox["messages"]) == 1
+    assert inbox["messages"][0]["body"] == raw_body
