@@ -52,7 +52,8 @@ def truncate(text: str, limit: int) -> str:
         return ""
     if len(text) <= limit:
         return text
-    return text[: max(0, limit - 25)] + f"\n... [truncated {len(text) - limit} chars]"
+    kept = max(0, limit - 25)
+    return text[:kept] + f"\n... [truncated {len(text) - kept} chars]"
 
 
 def parse_uri_path(uri: str) -> str:
