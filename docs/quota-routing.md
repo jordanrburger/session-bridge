@@ -66,7 +66,9 @@ session-bridge route --policy priority --priority codex,claude,antigravity,gemin
   `claude,codex,antigravity,gemini`), spilling over when a peer is `low` or
   `rate_limited`.
 
-`route` only ranks peers — it does not wake anyone. Use `--exclude` to drop
+`route` only ranks peers — it does not wake anyone. It does run
+`<cli> --version` on the top pick, and skips it as `cannot_start` if that fails;
+`--no-live-cli` turns this check off. Antigravity isn't checked this way. Use `--exclude` to drop
 agents from the ranking and `--min-headroom` to set a preferred remaining
 percentage floor.
 
@@ -80,10 +82,19 @@ session-bridge wake --target auto --policy burn_expiring --prompt "Review the di
 session-bridge wake --target claude --failover --policy most_headroom --prompt "Run tests"
 ```
 
-With `--failover`, if the target is (or becomes) rate-limited, the wake is
-retried against the next eligible CLI under the chosen policy instead of
-failing outright. Add `--dry-run` to preview the routing decision without
+With `--failover`, if the target is (or becomes) rate-limited or cannot start,
+the wake is retried against the next eligible CLI under the chosen policy
+instead of failing outright. A peer that started and then failed is not
+retried, because it may already have changed files. Add `--dry-run` to preview the routing decision without
 invoking any CLI.
+
+The reply goes to the session that ran `wake` when it can be detected (Claude
+Code, Antigravity, or Codex). Otherwise, pass `--reply-to <role>:<session-id>`.
+The result's `reply_to` field shows where the reply will go. Agents using
+`bridge_wake_peer` should always pass `reply_to`.
+
+Gemini CLI won't run headlessly in a folder it doesn't trust. `--dry-run` shows
+a `warning` when that looks likely, and a refused wake explains how to fix it.
 
 ## Environment variables
 

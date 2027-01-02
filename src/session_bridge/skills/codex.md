@@ -42,6 +42,7 @@ session-bridge wait-inbox --target codex --standby
 - Check peer headroom with `bridge_get_budgets()` or rank candidates with `bridge_route_task(policy="most_headroom"|"burn_expiring"|"priority")`.
 - Record hit rate limits with `bridge_report_limit(agent="codex", error_text=...)` so peers route around cooldowns automatically.
 - `bridge_wake_peer` supports `claude`, `antigravity`, `codex`, `gemini`, and `target="auto"` (with `failover=true`).
+- When you call `bridge_wake_peer`, pass `reply_to="codex:<session-id>"` so the answer comes back to this session.
 - You can also discover and delegate to external Agent2Agent (A2A) servers via `a2a_discover(url=...)`, `a2a_send_task(url=..., text=..., auth_env_var=...)`, and `a2a_get_task(url=..., task_id=..., auth_env_var=...)`, mirroring remote progress into `LEDGER.md`.
 
 CLI fallback: `session-bridge <budget|route|report-limit|inbox|send|wait-inbox|wake|a2a-card|a2a-send|a2a-get|ledger-list|ledger-upsert|list-claude|read-claude|list-agy|read-agy|list-gemini|read-gemini> ...`

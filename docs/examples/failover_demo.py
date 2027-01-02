@@ -16,12 +16,20 @@ if [ \"$1\" = \"usage\" ] && [ \"$2\" = \"--json\" ]; then
     printf '%s\\n' '{\"groups\": []}'
     exit 0
 fi
+if [ \"$1\" = \"--version\" ]; then
+    printf '%s\\n' 'demo-stub 0'
+    exit 0
+fi
 printf '%s\\n' 'demo safety stub blocked an unexpected CLI command' >&2
 exit 97
 """
 CLI_STUB_WINDOWS = """@echo off
 if "%1"=="usage" if "%2"=="--json" (
     echo {"groups": []}
+    exit /b 0
+)
+if "%1"=="--version" (
+    echo demo-stub 0
     exit /b 0
 )
 echo demo safety stub blocked an unexpected CLI command 1>&2
@@ -39,7 +47,7 @@ def main() -> int:
         data_dir.mkdir()
         stub_dir.mkdir()
 
-        # Shadow every supported CLI name. Only the canned agy usage probe is allowed.
+        # Shadow every supported CLI name. Only the canned agy usage and --version probes are allowed.
         for name in ("claude", "agy", "codex", "gemini"):
             if os.name == "nt":
                 stub = stub_dir / f"{name}.cmd"

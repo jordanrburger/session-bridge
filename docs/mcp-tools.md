@@ -248,9 +248,9 @@ Wake a coding CLI peer ('claude', 'antigravity', 'codex', 'gemini', or 'auto' fo
 | `target` | no | `string` | "antigravity" | Peer role/ID/prefix ('antigravity[:id]', 'claude[:id]', 'codex[:id]', 'gemini[:id]'), session ID, or 'auto'. |
 | `mode` | no | `string` | "auto" | one of: `auto`, `resume`, `spawn`, `dispatch` auto (default), resume (CLI/idle session), spawn (fresh headless turn), or dispatch (in-App agy-dispatcher). |
 | `routing_policy` | no | `string` | "most_headroom" | one of: `most_headroom`, `burn_expiring`, `priority` Routing policy for target='auto' or failover ('most_headroom', 'burn_expiring', 'priority'). |
-| `failover` | no | `boolean` | false | If true, automatically fail over to the next eligible CLI when rate-limited. |
+| `failover` | no | `boolean` | false | If true, automatically fail over to the next eligible CLI when the peer is rate-limited or cannot start. |
 | `exclude` | no | `array of string` | — | Optional agent names to exclude from auto-routing/failover. |
-| `reply_to` | no | `string` | "" | Recipient to reply to (defaults to 'claude' for non-Claude peers, 'antigravity' for Claude). |
+| `reply_to` | no | `string` | "" | Where the peer sends its reply. Pass your own '<role>:<session-id>' so it comes back to this session; otherwise it goes to any session of your role, or a guessed role. |
 | `prompt` | no | `string` | — | Optional explicit focus prompt. |
 | `blind` | no | `boolean` | false | If true, instruct responder NOT to read prior conclusions from target session. |
 | `model` | no | `string` | — | Optional model override. |
