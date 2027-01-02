@@ -211,3 +211,79 @@ def test_list_antigravity_sessions_rejects_non_positive_limit() -> None:
             assert str(exc) == "limit must be >= 1"
         else:
             raise AssertionError(f"limit={limit} should have raised ValueError")
+
+
+def test_list_session_filters_normalize_separators(tmp_home) -> None:
+    import json
+    import sqlite3
+
+    home = tmp_home["home"]
+
+    # Claude (closed transcript with custom title)
+    c_proj = home / ".claude" / "projects" / "-tmp-sb"
+    c_proj.mkdir(parents=True, exist_ok=True)
+    c_sid = "12345678-1111-2222-3333-444444444444"
+    (c_proj / f"{c_sid}.jsonl").write_text(
+        json.dumps({"type": "custom-title", "customTitle": "Session Bridge prototype"}) + "\n",
+        encoding="utf-8",
+    )
+
+    # Antigravity
+    app_dir = home / ".gemini" / "antigravity"
+    a_cid = "87654321-1111-2222-3333-444444444444"
+    (app_dir / "brain" / a_cid).mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(app_dir / "conversation_summaries.db"))
+    conn.execute(
+        """
+        CREATE TABLE conversation_summaries (
+            conversation_id TEXT PRIMARY KEY,
+            title TEXT,
+            preview TEXT,
+            step_count INTEGER,
+            last_modified_time TEXT,
+            workspace_uris TEXT,
+            status TEXT,
+            parent_conversation_id TEXT,
+            app_data_dir TEXT
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (a_cid, "Session Bridge prototype", "", 1, "2026-11-20T11:00:00Z", "[]", "active", "", str(app_dir)),
+    )
+    conn.commit()
+    conn.close()
+
+    # Codex
+    x_dir = home / ".codex" / "sessions" / "2026" / "11" / "20"
+    x_dir.mkdir(parents=True, exist_ok=True)
+    x_sid = "019ab1ab-1111-2222-3333-444444444444"
+    (x_dir / f"rollout-2026-11-20-{x_sid}.jsonl").write_text(
+        json.dumps({"type": "session_meta", "payload": {"id": x_sid, "cwd": "/tmp/sb"}}) + "\n"
+        + json.dumps({"type": "event_msg", "payload": {"type": "user_message", "message": "Session Bridge prototype"}}) + "\n",
+        encoding="utf-8",
+    )
+
+    # Gemini
+    g_chats = home / ".gemini" / "tmp" / "sb" / "chats"
+    g_chats.mkdir(parents=True, exist_ok=True)
+    g_sid = "bbbb2222-1111-2222-3333-444444444444"
+    (g_chats / "session-sb.json").write_text(
+        json.dumps({
+            "sessionId": g_sid,
+            "messages": [{"id": "m1", "timestamp": "2026-11-20T10:00:00Z", "type": "user", "content": "Session Bridge prototype"}],
+        }),
+        encoding="utf-8",
+    )
+
+    list_fns = [
+        (lambda q: claude.list_claude_sessions(query=q, active_only=False, home=home), c_sid),
+        (lambda q: antigravity.list_antigravity_sessions(query=q, home=home), a_cid),
+        (lambda q: codex.list_codex_sessions(query=q, home=home), x_sid),
+        (lambda q: gemini.list_gemini_sessions(query=q, home=home), g_sid),
+    ]
+    for fn, full_id in list_fns:
+        for query in ("session-bridge", "session_bridge", "Session Bridge", full_id):
+            assert fn(query)["total_matched"] == 1
+        assert fn("completely unrelated")["total_matched"] == 0

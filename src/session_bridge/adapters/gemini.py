@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .. import paths
-from . import format_turns, iso_from_mtime, summarize_tool_call, truncate
+from . import format_turns, iso_from_mtime, normalize_filter_text, summarize_tool_call, truncate
 
 SESSION_CTX_RE = re.compile(r"<session_context>.*?</session_context>\s*", re.DOTALL)
 
@@ -249,19 +249,19 @@ def list_gemini_sessions(
             "transcript_kb": round(p.stat().st_size / 1024, 1),
         }
 
-    q = query.strip().lower()
+    q = normalize_filter_text(query)
     cf = cwd_filter.strip().lower()
     filtered = []
     for s in by_sid.values():
         if cf and cf not in s["cwd"].lower():
             continue
         if q:
-            hay = " ".join([
+            hay = normalize_filter_text(" ".join([
                 s["session_id"],
                 s["title"],
                 s["cwd"],
                 s["model"],
-            ]).lower()
+            ]))
             if q not in hay:
                 continue
         filtered.append(s)
