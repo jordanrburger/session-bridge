@@ -162,29 +162,55 @@ def _pid_alive(pid: Optional[int]) -> bool:
     return paths.pid_alive(pid)
 
 
+_SCHEMA_VERSION = 1
+
+
+def _ensure_initialized(conn: sqlite3.Connection) -> None:
+    """Ensure WAL mode and schema migrations are applied without redundant write locks."""
+    for attempt in range(5):
+        try:
+            mode_row = conn.execute("PRAGMA journal_mode").fetchone()
+            if not mode_row or str(mode_row[0]).lower() != "wal":
+                conn.execute("PRAGMA journal_mode=WAL")
+            ver_row = conn.execute("PRAGMA user_version").fetchone()
+            current_ver = int(ver_row[0]) if ver_row else 0
+            if current_ver < _SCHEMA_VERSION:
+                conn.executescript(SCHEMA_SQL)
+                for alter_sql in (
+                    "ALTER TABLE watchers ADD COLUMN kind TEXT NOT NULL DEFAULT 'inbox'",
+                    "ALTER TABLE watchers ADD COLUMN workspace TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE messages ADD COLUMN workspace TEXT NOT NULL DEFAULT ''",
+                    "ALTER TABLE messages ADD COLUMN reply_to_id INTEGER",
+                ):
+                    try:
+                        conn.execute(alter_sql)
+                    except sqlite3.OperationalError as exc:
+                        if "duplicate column" not in str(exc).lower():
+                            raise
+                conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_reply_to ON messages(reply_to_id)")
+                conn.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
+                conn.commit()
+            return
+        except sqlite3.OperationalError as exc:
+            msg = str(exc).lower()
+            if ("locked" in msg or "busy" in msg) and attempt < 4:
+                time.sleep(0.05 * (attempt + 1))
+                continue
+            raise
+
+
 def _connect(data_dir: Optional[Path] = None) -> Tuple[sqlite3.Connection, Path, Path, Path]:
     base, db_path, ledger_md_path = _resolve_storage(data_dir)
     base.mkdir(mode=0o700, parents=True, exist_ok=True)
     paths.chmod_dir_0700(base)
     conn = sqlite3.connect(str(db_path), timeout=5.0)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    conn.execute("PRAGMA busy_timeout=3000")
-    conn.executescript(SCHEMA_SQL)
-    for alter_sql in (
-        "ALTER TABLE watchers ADD COLUMN kind TEXT NOT NULL DEFAULT 'inbox'",
-        "ALTER TABLE watchers ADD COLUMN workspace TEXT NOT NULL DEFAULT ''",
-        "ALTER TABLE messages ADD COLUMN workspace TEXT NOT NULL DEFAULT ''",
-        "ALTER TABLE messages ADD COLUMN reply_to_id INTEGER",
-    ):
-        try:
-            conn.execute(alter_sql)
-        except sqlite3.OperationalError:
-            pass
     try:
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_messages_reply_to ON messages(reply_to_id)")
-    except sqlite3.OperationalError:
-        pass
+        conn.execute("PRAGMA busy_timeout=5000")
+        _ensure_initialized(conn)
+    except Exception:
+        conn.close()
+        raise
     paths.enforce_db_permissions(base, db_path)
     return conn, base, db_path, ledger_md_path
 
@@ -267,10 +293,16 @@ def _render_ledger_md(conn: sqlite3.Connection, db_path: Path, ledger_md_path: P
             lines.append(f"- **`{t['slug']}`** ({t['title']}) — completed {t['updated_at']}")
         lines.append("")
 
-    tmp = ledger_md_path.with_suffix(".md.tmp")
-    tmp.write_text("\n".join(lines), encoding="utf-8")
-    paths.chmod_file_0600(tmp)
-    os.replace(tmp, ledger_md_path)
+    tmp = ledger_md_path.with_name(f"{ledger_md_path.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp")
+    try:
+        tmp.write_text("\n".join(lines), encoding="utf-8")
+        paths.chmod_file_0600(tmp)
+        os.replace(tmp, ledger_md_path)
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def upsert_task(
