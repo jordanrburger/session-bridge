@@ -299,6 +299,32 @@ def test_agent_quotas_persistence_validation_and_clear(tmp_home) -> None:
     assert ledger.get_stored_agent_quotas(data_dir=data_dir) == {}
 
 
+def test_report_agent_limit_resets_at_past_vs_future(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+    now_ep = datetime.datetime(2026, 12, 19, 12, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
+
+    for past in ("2026-12-19T11:59:00Z", "2026-12-19T12:00:00Z"):
+        with pytest.raises(ValueError, match="--clear"):
+            quota.report_agent_limit("codex", resets_at=past, data_dir=data_dir, now=now_ep)
+    assert ledger.get_stored_agent_quotas(data_dir=data_dir) == {}
+
+    fallback = quota.report_agent_limit(
+        "codex",
+        resets_at="2026-12-19T11:00:00Z",
+        error_text="Rate limit exceeded",
+        data_dir=data_dir,
+        now=now_ep,
+    )
+    assert fallback["status"] == "rate_limited"
+    assert fallback["blocked_until_epoch"] == now_ep + quota.DEFAULT_COOLDOWN_SECONDS
+
+    future_iso = "2026-12-19T14:30:00Z"
+    future_ep = datetime.datetime(2026, 12, 19, 14, 30, 0, tzinfo=datetime.timezone.utc).timestamp()
+    future = quota.report_agent_limit("claude", resets_at=future_iso, data_dir=data_dir, now=now_ep)
+    assert future["status"] == "rate_limited"
+    assert future["blocked_until_epoch"] == future_ep
+
+
 @pytest.mark.parametrize("priority", [["bogus"], ["codex", "bogus"]])
 def test_explicit_priority_rejects_unknown_agents(priority) -> None:
     with pytest.raises(ValueError, match="bogus") as exc:
