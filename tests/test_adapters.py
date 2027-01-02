@@ -211,3 +211,86 @@ def test_list_antigravity_sessions_rejects_non_positive_limit() -> None:
             assert str(exc) == "limit must be >= 1"
         else:
             raise AssertionError(f"limit={limit} should have raised ValueError")
+
+
+def test_read_older_sessions_by_exact_id_beyond_200_cap(tmp_home) -> None:
+    import json
+    import os
+
+    home = tmp_home["home"]
+    total = 205
+    base_mtime = 1700000000
+
+    # Antigravity: 205 sessions with increasing mtimes
+    oldest_agy_id = "00000000-aaaa-0000-0000-000000000000"
+    agy_brain = home / ".gemini" / "antigravity" / "brain"
+    for i in range(total):
+        cid = oldest_agy_id if i == 0 else f"00000000-aaaa-0000-0000-{i:012d}"
+        logs = agy_brain / cid / ".system_generated" / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        tpath = logs / "transcript.jsonl"
+        tpath.write_text(
+            json.dumps({"type": "USER_INPUT", "content": f"<USER_REQUEST>AGY task {i}</USER_REQUEST>"}) + "\n",
+            encoding="utf-8",
+        )
+        os.utime(tpath, (base_mtime + i, base_mtime + i))
+
+    agy_out = antigravity.read_antigravity_session(oldest_agy_id, home=home)
+    assert oldest_agy_id in agy_out
+    assert "AGY task 0" in agy_out
+
+    # Codex: 205 rollout files with increasing mtimes
+    oldest_codex_id = "00000000-bbbb-0000-0000-000000000000"
+    codex_dir = home / ".codex" / "sessions" / "2026" / "01" / "01"
+    codex_dir.mkdir(parents=True, exist_ok=True)
+    for i in range(total):
+        sid = oldest_codex_id if i == 0 else f"00000000-bbbb-0000-0000-{i:012d}"
+        tpath = codex_dir / f"rollout-2026-01-01T00-00-00-{sid}.jsonl"
+        tpath.write_text(
+            "\n".join([
+                json.dumps({"type": "session_meta", "payload": {"id": sid, "cwd": "/tmp/repo"}}),
+                json.dumps({"type": "event_msg", "payload": {"type": "user_message", "message": f"Codex task {i}"}}),
+            ]) + "\n",
+            encoding="utf-8",
+        )
+        os.utime(tpath, (base_mtime + i, base_mtime + i))
+
+    codex_out = codex.read_codex_session(oldest_codex_id, home=home)
+    assert oldest_codex_id in codex_out
+    assert "Codex task 0" in codex_out
+
+    # Gemini: 205 session JSON files with increasing mtimes
+    oldest_gemini_id = "00000000-cccc-0000-0000-000000000000"
+    gem_chats = home / ".gemini" / "tmp" / "proj" / "chats"
+    gem_chats.mkdir(parents=True, exist_ok=True)
+    for i in range(total):
+        sid = oldest_gemini_id if i == 0 else f"00000000-cccc-0000-0000-{i:012d}"
+        tpath = gem_chats / f"session-2026-01-01T00-00-{i:08d}.json"
+        tpath.write_text(
+            json.dumps({
+                "sessionId": sid,
+                "messages": [{"id": "m1", "type": "user", "content": f"Gemini task {i}"}],
+            }),
+            encoding="utf-8",
+        )
+        os.utime(tpath, (base_mtime + i, base_mtime + i))
+
+    gemini_out = gemini.read_gemini_session(oldest_gemini_id, home=home)
+    assert oldest_gemini_id in gemini_out
+    assert "Gemini task 0" in gemini_out
+
+
+def test_read_session_ambiguous_title_still_reports_multiple_matches(tmp_home) -> None:
+    import json
+
+    home = tmp_home["home"]
+    for idx in range(2):
+        cid = f"11111111-aaaa-0000-0000-00000000000{idx}"
+        logs = home / ".gemini" / "antigravity" / "brain" / cid / ".system_generated" / "logs"
+        logs.mkdir(parents=True, exist_ok=True)
+        (logs / "transcript.jsonl").write_text(
+            json.dumps({"type": "USER_INPUT", "content": "<USER_REQUEST>Duplicate title</USER_REQUEST>"}) + "\n",
+            encoding="utf-8",
+        )
+    out = antigravity.read_antigravity_session("Duplicate title", home=home)
+    assert "Multiple Antigravity sessions matched" in out

@@ -90,6 +90,39 @@ def _quick_agy_first_prompt(transcript_path: Path) -> str:
     return ""
 
 
+def _build_agy_session(
+    surface: str,
+    confined_cdir: Path,
+    db_map: Dict[str, Dict[str, Any]],
+) -> Dict[str, Any]:
+    cid = confined_cdir.name
+    tpath = paths.resolve_confined_path(
+        confined_cdir / ".system_generated" / "logs" / "transcript.jsonl",
+        [confined_cdir],
+        must_be_file=True,
+    )
+    has_t = tpath is not None
+    mtime = tpath.stat().st_mtime if tpath is not None else confined_cdir.stat().st_mtime
+    db_info = db_map.get(cid, {})
+    title = db_info.get("title") or db_info.get("preview") or ""
+    if not title and tpath is not None:
+        title = _quick_agy_first_prompt(tpath)
+    return {
+        "conversation_id": cid,
+        "surface": surface,
+        "title": title or "(untitled)",
+        "preview": db_info.get("preview") or "",
+        "status": db_info.get("status") or ("active_or_recent" if has_t else "unknown"),
+        "workspaces": db_info.get("workspaces") or [],
+        "step_count": db_info.get("step_count") or 0,
+        "parent_conversation_id": db_info.get("parent_conversation_id") or "",
+        "updated_ts": mtime,
+        "updated_at": iso_from_mtime(mtime),
+        "artifacts": _list_agy_artifacts(confined_cdir),
+        "transcript_path": str(tpath) if tpath is not None else "",
+    }
+
+
 def list_antigravity_sessions(
     query: str = "",
     workspace_filter: str = "",
@@ -120,31 +153,7 @@ def list_antigravity_sessions(
             if confined_cdir is None:
                 continue
             cid = confined_cdir.name
-            tpath = paths.resolve_confined_path(
-                confined_cdir / ".system_generated" / "logs" / "transcript.jsonl",
-                [confined_cdir],
-                must_be_file=True,
-            )
-            has_t = tpath is not None
-            mtime = tpath.stat().st_mtime if tpath is not None else confined_cdir.stat().st_mtime
-            db_info = db_map.get(cid, {})
-            title = db_info.get("title") or db_info.get("preview") or ""
-            if not title and tpath is not None:
-                title = _quick_agy_first_prompt(tpath)
-            sessions_by_id[cid] = {
-                "conversation_id": cid,
-                "surface": surface,
-                "title": title or "(untitled)",
-                "preview": db_info.get("preview") or "",
-                "status": db_info.get("status") or ("active_or_recent" if has_t else "unknown"),
-                "workspaces": db_info.get("workspaces") or [],
-                "step_count": db_info.get("step_count") or 0,
-                "parent_conversation_id": db_info.get("parent_conversation_id") or "",
-                "updated_ts": mtime,
-                "updated_at": iso_from_mtime(mtime),
-                "artifacts": _list_agy_artifacts(confined_cdir),
-                "transcript_path": str(tpath) if tpath is not None else "",
-            }
+            sessions_by_id[cid] = _build_agy_session(surface, confined_cdir, db_map)
 
     results = list(sessions_by_id.values())
     if not include_subagents:
@@ -190,6 +199,31 @@ def _resolve_agy_session(
     ]
     if len(exact) == 1:
         return exact[0], []
+
+    if not exact:
+        app_dirs = paths.antigravity_app_dirs(home)
+        matched_dirs: Dict[str, Tuple[str, Path]] = {}
+        for surface, app_dir in app_dirs:
+            brain_root = app_dir / "brain"
+            try:
+                if not brain_root.is_dir():
+                    continue
+                entries = list(brain_root.iterdir())
+            except OSError:
+                continue
+            for cdir in entries:
+                if cdir.name.startswith("."):
+                    continue
+                cid_low = cdir.name.lower()
+                if not (cid_low == sel or (len(sel) >= 6 and cid_low.startswith(sel))):
+                    continue
+                confined_cdir = paths.resolve_confined_path(cdir, [brain_root], must_be_dir=True)
+                if confined_cdir is not None:
+                    matched_dirs[confined_cdir.name] = (surface, confined_cdir)
+        if len(matched_dirs) == 1:
+            surface, confined_cdir = next(iter(matched_dirs.values()))
+            db_map = _load_agy_db_summaries(app_dirs)
+            return _build_agy_session(surface, confined_cdir, db_map), []
 
     matches = [
         s for s in all_sessions

@@ -108,6 +108,23 @@ def _quick_codex_meta(path: Path) -> Dict[str, Any]:
     }
 
 
+def _build_codex_session(path: Path, mtime: float) -> Dict[str, Any]:
+    meta = _quick_codex_meta(path)
+    return {
+        "session_id": meta["session_id"],
+        "title": meta["title"],
+        "cwd": meta["cwd"],
+        "model": meta["model"],
+        "cli_version": meta["cli_version"],
+        "model_provider": meta["model_provider"],
+        "git_branch": meta["git_branch"],
+        "updated_ts": mtime,
+        "updated_at": iso_from_mtime(mtime),
+        "transcript_path": str(path),
+        "transcript_kb": round(path.stat().st_size / 1024, 1),
+    }
+
+
 def list_codex_sessions(
     query: str = "",
     cwd_filter: str = "",
@@ -132,22 +149,10 @@ def list_codex_sessions(
             continue
 
     candidates.sort(key=lambda x: x[0], reverse=True)
-    results: List[Dict[str, Any]] = []
-    for mtime, p in candidates[: max(limit * 3, 60)]:
-        meta = _quick_codex_meta(p)
-        results.append({
-            "session_id": meta["session_id"],
-            "title": meta["title"],
-            "cwd": meta["cwd"],
-            "model": meta["model"],
-            "cli_version": meta["cli_version"],
-            "model_provider": meta["model_provider"],
-            "git_branch": meta["git_branch"],
-            "updated_ts": mtime,
-            "updated_at": iso_from_mtime(mtime),
-            "transcript_path": str(p),
-            "transcript_kb": round(p.stat().st_size / 1024, 1),
-        })
+    results: List[Dict[str, Any]] = [
+        _build_codex_session(p, mtime)
+        for mtime, p in candidates[: max(limit * 3, 60)]
+    ]
 
     q = query.strip().lower()
     cf = cwd_filter.strip().lower()
@@ -189,6 +194,28 @@ def _resolve_codex_session(
     ]
     if len(exact) == 1:
         return exact[0], []
+
+    if not exact:
+        sessions_dir = paths.codex_roots(home)["sessions_dir"]
+        if sessions_dir.is_dir():
+            matched: List[Tuple[float, Path]] = []
+            for p in sessions_dir.rglob("*.jsonl"):
+                confined_p = paths.resolve_confined_path(p, [sessions_dir], must_be_file=True)
+                if confined_p is None:
+                    continue
+                sid_from_name = _session_id_from_filename(confined_p).lower()
+                is_match = sid_from_name == sel or (len(sel) >= 6 and sid_from_name.startswith(sel))
+                if not is_match and not ROLLOUT_UUID_RE.search(confined_p.stem):
+                    meta_sid = _quick_codex_meta(confined_p)["session_id"].lower()
+                    is_match = meta_sid == sel or (len(sel) >= 6 and meta_sid.startswith(sel))
+                if is_match:
+                    try:
+                        matched.append((confined_p.stat().st_mtime, confined_p))
+                    except OSError:
+                        continue
+            if len(matched) == 1:
+                mtime, match_path = matched[0]
+                return _build_codex_session(match_path, mtime), []
 
     matches = [
         s for s in all_sessions
