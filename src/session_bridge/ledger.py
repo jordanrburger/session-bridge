@@ -997,14 +997,24 @@ def send_message(
         msg_id = cur.lastrowid
 
         updated_task = None
-        if clean_slug and (update_task_status is not None or update_ball_with is not None) and t_row:
-            new_status = update_task_status if update_task_status is not None else t_row["status"]
-            new_ball = update_ball_with if update_ball_with is not None else t_row["ball_with"]
-            conn.execute(
-                "UPDATE tasks SET status = ?, ball_with = ?, updated_by = ?, updated_at = ? WHERE slug = ?",
-                (new_status, new_ball, sender.strip(), now, clean_slug),
-            )
-            updated_task = {"slug": clean_slug, "status": new_status, "ball_with": new_ball}
+        task_warning = ""
+        if update_task_status is not None or update_ball_with is not None:
+            if not clean_slug:
+                task_warning = (
+                    "Requested task status/ball update was skipped because no task_slug was provided."
+                )
+            elif not t_row:
+                task_warning = (
+                    f"Requested task status/ball update was skipped because task '{clean_slug}' does not exist."
+                )
+            else:
+                new_status = update_task_status if update_task_status is not None else t_row["status"]
+                new_ball = update_ball_with if update_ball_with is not None else t_row["ball_with"]
+                conn.execute(
+                    "UPDATE tasks SET status = ?, ball_with = ?, updated_by = ?, updated_at = ? WHERE slug = ?",
+                    (new_status, new_ball, sender.strip(), now, clean_slug),
+                )
+                updated_task = {"slug": clean_slug, "status": new_status, "ball_with": new_ball}
 
         _commit_and_secure(conn, base, db_path)
         _render_ledger_md(conn, db_path, ledger_md_path)
@@ -1206,6 +1216,8 @@ def send_message(
                 )
         if updated_task:
             res["updated_task"] = updated_task
+        if task_warning:
+            res["task_warning"] = task_warning
         return res
     finally:
         conn.close()
