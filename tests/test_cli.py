@@ -9,9 +9,10 @@ import pytest
 from session_bridge import cli
 
 
-def test_search_gemini_rejects_zero_limit(capsys):
+@pytest.mark.parametrize("command", ["search-gemini", "search-agy"])
+def test_search_rejects_zero_limit(capsys, command):
     with pytest.raises(SystemExit) as exc:
-        cli.main(["search-gemini", "cache TTL", "--limit", "0"])
+        cli.main([command, "cache TTL", "--limit", "0"])
     assert exc.value.code == 2
     captured = capsys.readouterr()
     assert captured.out == ""

@@ -527,7 +527,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif ns.cmd == "read-agy":
         print(antigravity.read_antigravity_session(ns.session, ns.mode, ns.last, not ns.no_artifacts, ns.max_chars))
     elif ns.cmd == "search-agy":
-        print(json.dumps(antigravity.search_antigravity_sessions(ns.query, ns.limit), indent=2))
+        try:
+            results = antigravity.search_antigravity_sessions(ns.query, ns.limit)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print(json.dumps(results, indent=2))
     elif ns.cmd == "list-codex":
         print(json.dumps(codex.list_codex_sessions(ns.query, ns.cwd, ns.limit), indent=2))
     elif ns.cmd == "read-codex":
