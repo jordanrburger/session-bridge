@@ -201,6 +201,7 @@ Full walkthrough: [docs/a2a.md](https://github.com/jordanrburger/session-bridge/
 
 - [Website](https://jordanrburger.github.io/session-bridge/) — what it does, a worked handoff, and a routing demo
 - [A2A & Doorbell Walkthrough](https://github.com/jordanrburger/session-bridge/blob/main/docs/a2a.md)
+- [CLI Command Reference](https://github.com/jordanrburger/session-bridge/blob/main/docs/cli.md)
 - [MCP Tool Parameter Reference](https://github.com/jordanrburger/session-bridge/blob/main/docs/mcp-tools.md)
 - [Quota Telemetry & Routing Guide](https://github.com/jordanrburger/session-bridge/blob/main/docs/quota-routing.md)
 - [Troubleshooting](https://github.com/jordanrburger/session-bridge/blob/main/docs/troubleshooting.md)
