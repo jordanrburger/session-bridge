@@ -82,12 +82,37 @@ def test_empty_ledger(tmp_home, monkeypatch, capsys, command):
         assert Path(report["ledger_markdown"]) == tmp_home["data_dir"] / "LEDGER.md"
 
 
-def test_ledger_list_rejects_invalid_status(tmp_home, monkeypatch):
+def test_ledger_list_rejects_invalid_status(tmp_home, monkeypatch, capsys):
     monkeypatch.setenv("HOME", str(tmp_home["home"]))
     monkeypatch.setenv("USERPROFILE", str(tmp_home["home"]))
 
-    with pytest.raises(ValueError, match="status must be one of"):
+    with pytest.raises(SystemExit) as exc:
         cli.main(["ledger-list", "--status", "bogus"])
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert "status must be one of" in captured.err
+    assert "Traceback" not in captured.err
+
+
+@pytest.mark.parametrize("args, expected", [
+    (["list-claude", "--limit", "0"], "limit must be >= 1"),
+    (["ledger-list", "--status", "bogus"], "status must be one of"),
+    (["send", "--from", "claude", "--reply-to", "999", "--body", "hi"], "999 not found"),
+    (["report-limit", "claude", "--resets-at", "garbage"], "Could not parse resets_at"),
+    (["a2a-pair", "revoke", "nope"], "nope"),
+])
+def test_invalid_cli_values_exit_2_without_traceback(tmp_home, monkeypatch, capsys, args, expected):
+    monkeypatch.setenv("HOME", str(tmp_home["home"]))
+    monkeypatch.setenv("USERPROFILE", str(tmp_home["home"]))
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main(args)
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert not captured.out
+    assert expected in captured.err
+    assert "Traceback" not in captured.err
 
 
 def test_cli_status_text_and_json(tmp_home, capsys):
