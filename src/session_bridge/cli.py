@@ -476,16 +476,23 @@ def main(argv: Optional[List[str]] = None) -> int:
     if ns.cmd == "serve":
         mcp_server.run_mcp_server()
         return 0
+    if ns.cmd == "hook":
+        return hook.main([ns.mode])
+
+    try:
+        return _dispatch(ns)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+
+def _dispatch(ns: argparse.Namespace) -> int:
     if ns.cmd == "install":
-        try:
-            res = installer.install(
-                home=ns.home,
-                clients=ns.clients,
-                dry_run=ns.dry_run,
-                python_path=ns.python,
-            )
-        except ValueError as exc:
-            parser.error(str(exc))
+        res = installer.install(
+            home=ns.home,
+            clients=ns.clients,
+            dry_run=ns.dry_run,
+            python_path=ns.python,
+        )
         if ns.json:
             print(json.dumps(res, indent=2))
         else:
@@ -499,22 +506,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             _print_doctor_summary(res)
         return 0 if res["storage"]["permissions_ok"] else 1
     if ns.cmd == "uninstall":
-        try:
-            res = installer.uninstall(
-                home=ns.home,
-                clients=ns.clients,
-                dry_run=ns.dry_run,
-                purge_data=ns.purge_data,
-            )
-        except ValueError as exc:
-            parser.error(str(exc))
+        res = installer.uninstall(
+            home=ns.home,
+            clients=ns.clients,
+            dry_run=ns.dry_run,
+            purge_data=ns.purge_data,
+        )
         if ns.json:
             print(json.dumps(res, indent=2))
         else:
             _print_uninstall_summary(res)
         return 0
-    if ns.cmd == "hook":
-        return hook.main([ns.mode])
 
     if ns.cmd == "list-claude":
         print(json.dumps(claude.list_claude_sessions(ns.query, ns.cwd, not ns.all, ns.limit), indent=2))
@@ -539,11 +541,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif ns.cmd == "read-gemini":
         print(gemini.read_gemini_session(ns.session, ns.mode, ns.last, ns.tools, ns.max_chars))
     elif ns.cmd == "search-gemini":
-        try:
-            results = gemini.search_gemini_sessions(ns.query, ns.limit)
-        except ValueError as exc:
-            parser.error(str(exc))
-        print(json.dumps(results, indent=2))
+        print(json.dumps(gemini.search_gemini_sessions(ns.query, ns.limit), indent=2))
     elif ns.cmd == "ledger-upsert":
         print(
             json.dumps(
@@ -647,17 +645,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(res, indent=2))
     elif ns.cmd == "route":
         prio_list = [p.strip() for p in ns.priority.split(",") if p.strip()] if ns.priority else None
-        try:
-            res = quota.select_best_agent(
-                policy=ns.policy,
-                exclude=ns.exclude,
-                priority_order=prio_list,
-                min_headroom_pct=ns.min_headroom,
-                home=ns.home,
-                include_live_cli=not ns.no_live_cli,
-            )
-        except ValueError as exc:
-            parser.error(str(exc))
+        res = quota.select_best_agent(
+            policy=ns.policy,
+            exclude=ns.exclude,
+            priority_order=prio_list,
+            min_headroom_pct=ns.min_headroom,
+            home=ns.home,
+            include_live_cli=not ns.no_live_cli,
+        )
         if ns.json:
             print(json.dumps(res, indent=2))
         else:
