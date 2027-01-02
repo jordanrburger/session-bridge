@@ -525,3 +525,42 @@ def test_concurrent_cold_start_connect_and_writes(tmp_home) -> None:
     assert not errors, f"Concurrent cold-start errors: {errors!r}"
     inbox = ledger.check_inbox("claude", ack=False, limit=100, data_dir=data_dir)
     assert len(inbox["messages"]) == num_threads * writes_per_thread
+
+
+def test_send_message_warns_when_task_update_cannot_apply(tmp_home) -> None:
+    data_dir = tmp_home["data_dir"]
+
+    missing = ledger.send_message(
+        recipient="codex",
+        sender="claude",
+        body="done",
+        task_slug="nope",
+        update_task_status="done",
+        data_dir=data_dir,
+    )
+    assert missing["message_id"] >= 1
+    assert "updated_task" not in missing
+    assert "nope" in missing["task_warning"]
+
+    no_task = ledger.send_message(
+        recipient="codex",
+        sender="claude",
+        body="handoff",
+        update_ball_with="codex",
+        data_dir=data_dir,
+    )
+    assert no_task["message_id"] >= 1
+    assert "updated_task" not in no_task
+    assert "task_warning" in no_task
+
+    ledger.upsert_task(slug="real-task", status="in_progress", ball_with="claude", data_dir=data_dir)
+    ok = ledger.send_message(
+        recipient="codex",
+        sender="claude",
+        body="ready",
+        task_slug="real-task",
+        update_task_status="needs_review",
+        data_dir=data_dir,
+    )
+    assert ok["updated_task"] == {"slug": "real-task", "status": "needs_review", "ball_with": "claude"}
+    assert "task_warning" not in ok
