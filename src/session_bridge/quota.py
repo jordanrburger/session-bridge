@@ -1196,7 +1196,14 @@ def select_best_agent(
     floor = _get_low_threshold(min_headroom_pct)
     prio = _resolve_priority_order(priority_order)
     prio_rank = {name: idx for idx, name in enumerate(prio)}
-    excluded_set = {str(x).strip().lower() for x in (exclude or ()) if str(x).strip()}
+    excluded_set: Set[str] = set()
+    for raw in exclude or ():
+        item = str(raw).strip().lower()
+        if not item:
+            continue
+        if item not in SUPPORTED_AGENTS:
+            raise ValueError(f"Unsupported excluded agent {item!r}, expected one of {SUPPORTED_AGENTS}")
+        excluded_set.add(item)
 
     snapshot = budgets_snapshot or get_agent_budgets(
         agents=candidates,
