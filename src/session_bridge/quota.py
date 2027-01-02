@@ -1098,6 +1098,10 @@ def report_agent_limit(
         reset_epoch = parsed
         if parsed > ref_now:
             blocked_epoch = parsed
+        elif not error_text.strip() and window_left_pct is None and weekly_left_pct is None:
+            raise ValueError(
+                f"resets_at must be in the future, got {resets_at!r}; use --clear to unblock an agent."
+            )
     elif error_text:
         parsed = parse_reset_timestamp(error_text, now=ref_now)
         if parsed is not None:
