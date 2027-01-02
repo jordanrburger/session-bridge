@@ -23,6 +23,7 @@ import math
 import os
 import re
 import signal
+import sqlite3
 import sys
 import threading
 import time
@@ -406,9 +407,15 @@ class A2AService:
         def _watch() -> None:
             deadline = time.monotonic() + self.stream_timeout
             while not self._stop_event.is_set():
-                rows = ledger.list_tasks(slug=task_id, include_done=True, data_dir=self.data_dir)["tasks"]
+                try:
+                    rows = ledger.list_tasks(slug=task_id, include_done=True, data_dir=self.data_dir)["tasks"]
+                    messages = _load_task_messages(task_id, data_dir=self.data_dir)
+                except sqlite3.OperationalError:
+                    if time.monotonic() >= deadline:
+                        return
+                    self._stop_event.wait(self.poll_interval)
+                    continue
                 task_row = rows[0] if rows else None
-                messages = _load_task_messages(task_id, data_dir=self.data_dir)
                 new_reply = any(
                     int(m["id"]) > last_seen_id
                     and (
@@ -434,10 +441,13 @@ class A2AService:
                         "taskId": task_id,
                         "task": task_obj,
                     }
-                    try:
-                        fire_doorbell(url, payload, secret=secret, bearer_token=bearer_token)
-                    except Exception:
-                        pass
+                    for attempt in range(2):
+                        try:
+                            fire_doorbell(url, payload, secret=secret, bearer_token=bearer_token)
+                            break
+                        except Exception:
+                            if attempt == 0 and not self._stop_event.is_set():
+                                self._stop_event.wait(0.2)
                     return
                 if time.monotonic() >= deadline:
                     return
@@ -699,9 +709,27 @@ class A2AService:
         sent_artifacts = set()
 
         while not self._stop_event.is_set():
-            rows = ledger.list_tasks(slug=task_id, include_done=True, data_dir=self.data_dir)["tasks"]
+            try:
+                rows = ledger.list_tasks(slug=task_id, include_done=True, data_dir=self.data_dir)["tasks"]
+                messages = _load_task_messages(task_id, data_dir=self.data_dir)
+            except sqlite3.OperationalError:
+                if time.monotonic() >= deadline:
+                    yield {
+                        "jsonrpc": "2.0",
+                        "id": req_id,
+                        "result": {
+                            "kind": "status-update",
+                            "taskId": task_id,
+                            "contextId": task_id,
+                            "status": {"state": "working", "timestamp": ""},
+                            "metadata": {"timed_out": True},
+                            "final": True,
+                        },
+                    }
+                    return
+                self._stop_event.wait(self.poll_interval)
+                continue
             task_row = rows[0] if rows else {"slug": task_id, "status": "done", "next_step": ""}
-            messages = _load_task_messages(task_id, data_dir=self.data_dir)
             _, artifacts = _messages_to_history_and_artifacts(task_id, messages)
 
             new_reply = False

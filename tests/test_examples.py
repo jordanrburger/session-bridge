@@ -28,6 +28,11 @@ EXAMPLES = ROOT / "docs" / "examples"
             [sys.executable],
             ("report-limit", "burn_expiring", '"status": "dry_run"'),
         ),
+        (
+            "a2a_demo.py",
+            [sys.executable],
+            ("a2a-pair create", "artifact-update", "X-Session-Bridge-Signature", "a2a-pair revoke"),
+        ),
     ],
 )
 def test_demo_runs_with_isolated_home_and_data_dir(tmp_path, script, command, expected):
