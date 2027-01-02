@@ -176,6 +176,8 @@ def _print_route_summary(res: Dict[str, Any]) -> None:
     if res.get("skipped"):
         skip_str = ", ".join(f"{k}={v}" for k, v in res["skipped"].items())
         print(f"  skipped: {skip_str}")
+    for name, error in (res.get("start_errors") or {}).items():
+        print(f"  {name} cannot start: {error}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -376,9 +378,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_wk.add_argument("--target", default="antigravity", help="Target role/session ID or 'auto' for quota-aware routing.")
     p_wk.add_argument("--mode", default="auto", choices=list(wake.VALID_WAKE_MODES))
     p_wk.add_argument("--policy", default="most_headroom", choices=list(quota.VALID_ROUTING_POLICIES))
-    p_wk.add_argument("--failover", action="store_true", help="Fail over to the next eligible CLI if rate-limited.")
+    p_wk.add_argument("--failover", action="store_true", help="Fail over to the next eligible CLI if the peer is rate-limited or cannot start.")
     p_wk.add_argument("--exclude", nargs="*", default=[], help="Agents to exclude when routing/failing over.")
-    p_wk.add_argument("--reply-to", default="")
+    p_wk.add_argument(
+        "--reply-to",
+        default="",
+        help="Where the peer sends its reply, as <role>:<session-id>. Defaults to the session running this command when it can be detected.",
+    )
     p_wk.add_argument("--prompt", default="")
     p_wk.add_argument("--blind", action="store_true", help="Do not read prior conclusions from target session.")
     p_wk.add_argument("--model", default="")
@@ -669,6 +675,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             target=ns.target,
             mode=ns.mode,
             reply_to=ns.reply_to,
+            caller=wake.detect_caller(),
             prompt=ns.prompt,
             blind=ns.blind,
             model=ns.model,

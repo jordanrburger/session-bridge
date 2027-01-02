@@ -564,6 +564,7 @@ def test_cli_budget_report_limit_route_and_mcp_tools(tmp_home, capsys, monkeypat
     home = tmp_home["home"]
     data_dir = tmp_home["data_dir"]
     monkeypatch.setattr(quota, "resolve_agent_binary", lambda agent, override=None: f"{agent}-bin")
+    monkeypatch.setattr(quota, "probe_start_error", lambda agent, executable: None)
 
     assert cli.main(["report-limit", "codex", "--window-left", "85", "--json"]) == 0
     rep = json.loads(capsys.readouterr().out)

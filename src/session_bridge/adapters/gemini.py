@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -456,3 +458,51 @@ def resolve_gemini_target(
         if prefix_match is None and sid.startswith(needle):
             prefix_match = s
     return exact or prefix_match
+
+
+UNTRUSTED_FOLDER_EXIT_CODE = 55
+TRUST_HELP = (
+    "Open `gemini` in that folder once and choose to trust it, or set "
+    "GEMINI_CLI_TRUST_WORKSPACE=true if you trust its contents."
+)
+
+
+def _comparable_path(raw: str) -> str:
+    path = os.path.realpath(os.path.expanduser(raw))
+    return path.lower() if sys.platform in ("win32", "darwin") else path
+
+
+def folder_trust_warning(folder: str, *, home: Optional[Path] = None) -> Optional[str]:
+    """Warn when headless Gemini CLI would probably refuse to start in ``folder``.
+
+    Mirrors Gemini's own lookup (environment, settings.json, trustedFolders.json).
+    Advisory only: unreadable files give no warning, and an IDE can override it.
+    """
+    env_trust = os.environ.get("GEMINI_CLI_TRUST_WORKSPACE", "").strip()
+    if env_trust == "true":
+        return None
+    warning = f"Gemini CLI does not appear to trust `{folder}`, so it may refuse to start. {TRUST_HELP}"
+    if env_trust == "false":
+        return warning
+
+    roots = paths.gemini_roots(home)
+    trust_file = Path(
+        os.environ.get("GEMINI_CLI_TRUSTED_FOLDERS_PATH", "").strip() or roots["base_dir"] / "trustedFolders.json"
+    )
+    try:
+        settings = json.loads(roots["settings_file"].read_text(encoding="utf-8")) if roots["settings_file"].is_file() else {}
+        rules = json.loads(trust_file.read_text(encoding="utf-8")) if trust_file.is_file() else {}
+        if settings.get("security", {}).get("folderTrust", {}).get("enabled", True) is False:
+            return None
+        rule_items = list(rules.items())
+    except (OSError, ValueError, AttributeError):
+        return None
+
+    target = _comparable_path(folder)
+    best_len, best_level = -1, ""
+    for raw_path, level in rule_items:
+        root = _comparable_path(os.path.dirname(raw_path) if level == "TRUST_PARENT" else raw_path)
+        inside = target == root or target.startswith(root.rstrip(os.sep) + os.sep)
+        if inside and len(raw_path) > best_len:
+            best_len, best_level = len(raw_path), str(level)
+    return None if best_level in ("TRUST_FOLDER", "TRUST_PARENT") else warning

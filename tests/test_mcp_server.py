@@ -302,6 +302,7 @@ def test_mcp_quota_routing_and_auto_wake_stdio(tmp_home, monkeypatch) -> None:
     from session_bridge import quota
 
     monkeypatch.setattr(quota, "resolve_agent_binary", lambda agent, override=None: f"{agent}-fake")
+    monkeypatch.setattr(quota, "probe_start_error", lambda agent, executable: None)
     resps = _run_stdio(
         [
             {

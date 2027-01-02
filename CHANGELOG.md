@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `wake` now sends the peer's reply back to the session that asked when that
+  session can be detected, and reports the destination as `reply_to`.
+- Routing skips a CLI that is installed but cannot start, and `--failover` also
+  moves on when the peer never started.
+- `wake` warns when Gemini CLI probably doesn't trust the target folder, and
+  explains the fix when Gemini refuses to run there.
+
 ## [0.2.0] - 2026-12-31
 
 First release on PyPI, as `session-bridge-hub`. The commands are still

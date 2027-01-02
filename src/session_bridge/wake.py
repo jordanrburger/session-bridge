@@ -22,6 +22,58 @@ def _current_wake_depth() -> int:
         return 0
 
 
+# Session ID variables each CLI sets for the shell commands it runs.
+_CALLER_SESSION_ENV = (
+    ("claude", "CLAUDE_CODE_SESSION_ID"),
+    ("antigravity", "ANTIGRAVITY_CONVERSATION_ID"),
+    ("codex", "CODEX_THREAD_ID"),
+)
+
+
+def detect_caller(*, role_only: bool = False) -> str:
+    """Return the calling agent as ``<role>:<session-id>``, or ``""`` when unclear.
+
+    Nested CLIs inherit each other's variables, so more than one match is treated
+    as unknown instead of guessing. ``role_only`` is for the MCP server, which
+    keeps the session ID it was started with even after the session changes.
+    """
+    found = [
+        (role, value)
+        for role, value in ((r, os.environ.get(var, "").strip()) for r, var in _CALLER_SESSION_ENV)
+        if value
+    ]
+    if len(found) != 1:
+        return ""
+    role, session_id = found[0]
+    return role if role_only else f"{role}:{session_id}"
+
+
+def _could_not_start(res: Dict[str, Any]) -> bool:
+    return bool(res.get("not_started"))
+
+
+def _should_fail_over(res: Dict[str, Any]) -> bool:
+    """Only move on when the peer did no work: a limit, or it never started."""
+    return res.get("status") == "rate_limited" or _could_not_start(res)
+
+
+def _attempt(peer: str, res: Dict[str, Any]) -> Dict[str, Any]:
+    out = {"peer": peer, "status": res.get("status"), "blocked_until": res.get("blocked_until")}
+    if _could_not_start(res):
+        out["not_started"] = True
+        out["error"] = res.get("error")
+    return out
+
+
+def _handoff_note(prev_peer: str, prev_status: str, peer: str) -> str:
+    why = "could not start" if prev_status == "not_started" else "hit a rate limit"
+    return f"[Failover handoff: `{prev_peer}` {why}; continuing on `{peer}`.]"
+
+
+def _exhausted_status(attempts: Sequence[Dict[str, Any]]) -> str:
+    return "all_unavailable" if any(a.get("not_started") for a in attempts) else "all_rate_limited"
+
+
 def _resolve_agy_binary(agy_bin: Optional[str] = None) -> Optional[str]:
     return quota.resolve_agent_binary("antigravity", agy_bin)
 
@@ -365,6 +417,52 @@ def _execute_wake_process(
     cwd: Optional[str] = None,
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
+    res = _run_wake_process(
+        cmd=cmd,
+        prompt_text=prompt_text,
+        resolved_mode=resolved_mode,
+        target_peer=target_peer,
+        clean_target=clean_target,
+        target_id=target_id,
+        target_surface=target_surface,
+        blind=blind,
+        depth=depth,
+        timeout_seconds=timeout_seconds,
+        dry_run=dry_run,
+        background=background,
+        cwd=cwd,
+        data_dir=data_dir,
+    )
+    if res["status"] == "failed" and res.get("returncode") is not None:
+        if target_peer == "gemini" and res["returncode"] == gemini.UNTRUSTED_FOLDER_EXIT_CODE:
+            start_error: Optional[str] = (
+                f"Gemini CLI does not trust `{cwd or os.getcwd()}`, so it did not start. {gemini.TRUST_HELP}"
+            )
+        else:
+            start_error = quota.probe_start_error(target_peer, cmd[0])
+        if start_error:
+            res["not_started"] = True
+            res["error"] = start_error
+    return res
+
+
+def _run_wake_process(
+    *,
+    cmd: List[str],
+    prompt_text: str,
+    resolved_mode: str,
+    target_peer: str,
+    clean_target: str,
+    target_id: str,
+    target_surface: str,
+    blind: bool,
+    depth: int,
+    timeout_seconds: int,
+    dry_run: bool,
+    background: bool,
+    cwd: Optional[str] = None,
+    data_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
     if dry_run:
         return {
             "status": "dry_run",
@@ -403,6 +501,7 @@ def _execute_wake_process(
                 "target_id": target_id,
                 "target_surface": target_surface,
                 "blind": bool(blind),
+                "not_started": True,
                 "error": str(exc),
             }
         return {
@@ -445,6 +544,7 @@ def _execute_wake_process(
             "target_id": target_id,
             "target_surface": target_surface,
             "blind": bool(blind),
+            "not_started": True,
             "error": str(exc),
         }
 
@@ -580,6 +680,7 @@ def _wake_claude(
             "status": "error",
             "mode": resolved_mode,
             "target_peer": "claude",
+            "not_started": True,
             "error": "Could not find `claude` executable on PATH or ~/.local/bin/claude.",
         }
 
@@ -697,6 +798,7 @@ def _wake_codex(
             "status": "error",
             "mode": resolved_mode,
             "target_peer": "codex",
+            "not_started": True,
             "error": "Could not find `codex` executable on PATH or standard install locations.",
         }
 
@@ -761,6 +863,7 @@ def _wake_gemini(
     dry_run: bool,
     background: bool,
     gemini_bin: Optional[str],
+    home: Optional[Path],
     data_dir: Optional[Path],
 ) -> Dict[str, Any]:
     target_id = str(target_meta["session_id"]) if target_meta else (
@@ -813,6 +916,7 @@ def _wake_gemini(
             "status": "error",
             "mode": resolved_mode,
             "target_peer": "gemini",
+            "not_started": True,
             "error": "Could not find `gemini` executable on PATH or standard install locations.",
         }
 
@@ -843,7 +947,8 @@ def _wake_gemini(
         except OSError:
             cwd_arg = None
 
-    return _execute_wake_process(
+    trust_warning = gemini.folder_trust_warning(cwd_arg or os.getcwd(), home=home)
+    res = _execute_wake_process(
         cmd=cmd,
         prompt_text=prompt_text,
         resolved_mode=resolved_mode,
@@ -859,9 +964,32 @@ def _wake_gemini(
         cwd=cwd_arg,
         data_dir=data_dir,
     )
+    if trust_warning and res["status"] in ("dry_run", "spawned_background"):
+        res["warning"] = trust_warning
+    return res
 
 
-def _wake_single_peer(
+def _default_reply_to(peer_kind: str) -> str:
+    return "antigravity" if peer_kind == "claude" else "claude"
+
+
+def _wake_single_peer(clean_target: str, *, reply_to: str, caller: str, **kwargs: Any) -> Dict[str, Any]:
+    """Wake one peer and report where its reply will go."""
+    requested = reply_to.strip() or caller.strip()
+    res = _wake_resolved_peer(clean_target, reply_to=requested, **kwargs)
+    if res.get("status") in ("error", "already_live_watcher", "blocked_by_wake_depth"):
+        return res
+    eff_reply_to = requested or _default_reply_to(str(res.get("target_peer") or ""))
+    res["reply_to"] = eff_reply_to
+    if not reply_to.strip() and ":" not in eff_reply_to:
+        res["reply_to_note"] = (
+            f"Could not tell which session is asking, so the reply goes to any `{eff_reply_to}` session. "
+            "Pass reply_to / --reply-to as <role>:<session-id> to get it back in yours."
+        )
+    return res
+
+
+def _wake_resolved_peer(
     clean_target: str,
     *,
     clean_mode: str,
@@ -922,7 +1050,7 @@ def _wake_single_peer(
                         peer_kind = "gemini"
                         target_meta = gemini_meta
 
-    eff_reply_to = reply_to.strip() or ("antigravity" if peer_kind == "claude" else "claude")
+    eff_reply_to = reply_to.strip() or _default_reply_to(peer_kind)
 
     live_inbox = [
         w for w in ledger.list_watchers(data_dir=data_dir, kind="inbox")
@@ -995,6 +1123,7 @@ def _wake_single_peer(
             dry_run=dry_run,
             background=background,
             gemini_bin=gemini_bin,
+            home=home,
             data_dir=data_dir,
         )
 
@@ -1098,6 +1227,7 @@ def _wake_single_peer(
         return {
             "status": "error",
             "mode": resolved_mode,
+            "not_started": True,
             "error": "Could not find `agy` executable on PATH or ~/.local/bin/agy.",
         }
 
@@ -1206,10 +1336,14 @@ def wake_peer(
     codex_bin: Optional[str] = None,
     gemini_bin: Optional[str] = None,
     include_live_cli: bool = True,
+    caller: str = "",
     home: Optional[Path] = None,
     data_dir: Optional[Path] = None,
 ) -> Dict[str, Any]:
-    """Wake a coding CLI peer (or ``target='auto'``) with optional quota failover."""
+    """Wake a coding CLI peer (or ``target='auto'``) with optional failover.
+
+    The peer replies to ``reply_to``, or else to ``caller`` (see ``detect_caller``).
+    """
     if timeout_seconds < 1:
         raise ValueError("timeout_seconds must be >= 1")
 
@@ -1253,12 +1387,11 @@ def wake_peer(
         last_res: Dict[str, Any] = {}
         eff_prompt = prompt
         prev_peer = ""
+        prev_status = ""
 
         for idx, peer in enumerate(ranked):
             if idx > 0 and prev_peer:
-                handoff_note = (
-                    f"[Failover handoff: `{prev_peer}` hit a rate limit; continuing on `{peer}`.]"
-                )
+                handoff_note = _handoff_note(prev_peer, prev_status, peer)
                 eff_prompt = f"{prompt.strip()}\n\n{handoff_note}".strip() if prompt.strip() else handoff_note
                 _update_task_ball_for_failover(task_slug, peer, prev_peer, data_dir)
 
@@ -1266,6 +1399,7 @@ def wake_peer(
                 peer,
                 clean_mode="spawn" if clean_mode == "auto" else clean_mode,
                 reply_to=reply_to,
+                caller=caller,
                 prompt=eff_prompt,
                 blind=blind,
                 model=model if idx == 0 else "",
@@ -1279,13 +1413,9 @@ def wake_peer(
                 data_dir=data_dir,
                 **bin_overrides,
             )
-            attempts.append({
-                "peer": peer,
-                "status": res.get("status"),
-                "blocked_until": res.get("blocked_until"),
-            })
+            attempts.append(_attempt(peer, res))
             last_res = res
-            if res.get("status") != "rate_limited" or not eff_failover:
+            if not _should_fail_over(res) or not eff_failover:
                 res["routing"] = {
                     "policy": clean_policy,
                     "initial_target": "auto",
@@ -1297,10 +1427,11 @@ def wake_peer(
                 }
                 return res
             prev_peer = peer
+            prev_status = "not_started" if _could_not_start(res) else "rate_limited"
 
         return {
-            "status": "all_rate_limited",
-            "error": f"All ranked peers ({', '.join(ranked)}) hit rate limits.",
+            "status": _exhausted_status(attempts),
+            "error": f"All ranked peers ({', '.join(ranked)}) hit rate limits or could not start.",
             "earliest_reset": route.get("earliest_reset"),
             "last_result": last_res,
             "routing": {
@@ -1320,6 +1451,7 @@ def wake_peer(
             clean_target,
             clean_mode=clean_mode,
             reply_to=reply_to,
+            caller=caller,
             prompt=prompt,
             blind=blind,
             model=model,
@@ -1356,6 +1488,7 @@ def wake_peer(
             clean_target,
             clean_mode=clean_mode,
             reply_to=reply_to,
+            caller=caller,
             prompt=prompt,
             blind=blind,
             model=model,
@@ -1369,12 +1502,8 @@ def wake_peer(
             data_dir=data_dir,
             **bin_overrides,
         )
-        attempts.append({
-            "peer": primary_peer,
-            "status": res.get("status"),
-            "blocked_until": res.get("blocked_until"),
-        })
-        if res.get("status") != "rate_limited":
+        attempts.append(_attempt(primary_peer, res))
+        if not _should_fail_over(res):
             res["routing"] = {
                 "policy": clean_policy,
                 "initial_target": clean_target,
@@ -1385,6 +1514,8 @@ def wake_peer(
             }
             return res
 
+    prev_status = "not_started" if attempts[-1].get("not_started") else "rate_limited"
+    primary_why = "could not start" if prev_status == "not_started" else "is rate-limited"
     fallback_excl = list(exclude or ()) + [primary_peer]
     fb_route = quota.select_best_agent(
         policy=clean_policy,
@@ -1397,8 +1528,8 @@ def wake_peer(
     fb_ranked = list(fb_route.get("ranked") or [])
     if not fb_ranked:
         return {
-            "status": "all_rate_limited",
-            "error": f"Primary peer `{primary_peer}` is rate-limited and no fallback agent is eligible.",
+            "status": _exhausted_status(attempts),
+            "error": f"Primary peer `{primary_peer}` {primary_why} and no fallback agent is eligible.",
             "earliest_reset": fb_route.get("earliest_reset") or primary_info.get("blocked_until"),
             "routing": {
                 "policy": clean_policy,
@@ -1413,13 +1544,14 @@ def wake_peer(
     prev_peer = primary_peer
     last_fb: Dict[str, Any] = {}
     for peer in fb_ranked:
-        handoff_note = f"[Failover handoff: `{prev_peer}` hit a rate limit; continuing on `{peer}`.]"
+        handoff_note = _handoff_note(prev_peer, prev_status, peer)
         fb_prompt = f"{prompt.strip()}\n\n{handoff_note}".strip() if prompt.strip() else handoff_note
         _update_task_ball_for_failover(task_slug, peer, prev_peer, data_dir)
         fb_res = _wake_single_peer(
             peer,
             clean_mode="spawn",
             reply_to=reply_to,
+            caller=caller,
             prompt=fb_prompt,
             blind=blind,
             model="",
@@ -1433,13 +1565,9 @@ def wake_peer(
             data_dir=data_dir,
             **bin_overrides,
         )
-        attempts.append({
-            "peer": peer,
-            "status": fb_res.get("status"),
-            "blocked_until": fb_res.get("blocked_until"),
-        })
+        attempts.append(_attempt(peer, fb_res))
         last_fb = fb_res
-        if fb_res.get("status") != "rate_limited":
+        if not _should_fail_over(fb_res):
             fb_res["routing"] = {
                 "policy": clean_policy,
                 "initial_target": clean_target,
@@ -1450,10 +1578,11 @@ def wake_peer(
             }
             return fb_res
         prev_peer = peer
+        prev_status = "not_started" if _could_not_start(fb_res) else "rate_limited"
 
     return {
-        "status": "all_rate_limited",
-        "error": f"Primary peer `{primary_peer}` and all fallbacks ({', '.join(fb_ranked)}) hit rate limits.",
+        "status": _exhausted_status(attempts),
+        "error": f"Primary peer `{primary_peer}` and all fallbacks ({', '.join(fb_ranked)}) hit rate limits or could not start.",
         "earliest_reset": fb_route.get("earliest_reset"),
         "last_result": last_fb,
         "routing": {

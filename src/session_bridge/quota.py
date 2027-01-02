@@ -28,6 +28,7 @@ DEFAULT_PRIORITY_ORDER = ("claude", "codex", "antigravity", "gemini")
 DEFAULT_LOW_THRESHOLD_PCT = 15.0
 DEFAULT_COOLDOWN_SECONDS = 900
 DEFAULT_TAIL_BYTES = 262144
+VERSION_PROBE_TIMEOUT_SECONDS = 5.0
 
 _AGENT_BINARIES = {
     "claude": "claude",
@@ -353,6 +354,36 @@ def resolve_agent_binary(agent: str, override: Optional[str] = None) -> Optional
         except OSError:
             continue
     return None
+
+
+def probe_start_error(agent: str, executable: str) -> Optional[str]:
+    """Return why ``executable`` cannot start, or ``None`` if it can or that is unclear.
+
+    Runs ``<cli> --version``, which needs no sign-in and uses no quota. A timeout
+    counts as unclear. ``agy`` is left out because its ``--version`` is unverified.
+    """
+    if agent not in ("claude", "codex", "gemini"):
+        return None
+    try:
+        proc = subprocess.run(
+            [executable, "--version"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=VERSION_PROBE_TIMEOUT_SECONDS,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return None
+    except OSError as exc:
+        return f"`{executable}` could not start: {exc}"
+    if proc.returncode == 0:
+        return None
+    lines = [ln.strip() for ln in (proc.stderr or proc.stdout or "").splitlines() if ln.strip()]
+    detail = next((ln for ln in lines if "error: " in ln.lower() or "enoent" in ln.lower()), lines[0] if lines else "")
+    return f"`{executable} --version` exited {proc.returncode}: {detail[:200] or 'no output'}. Try reinstalling it."
 
 
 def _newest_confined_files(
@@ -1261,6 +1292,17 @@ def select_best_agent(
         return (1, p_idx)
 
     eligible.sort(key=_sort_key)
+    # Check only until one agent starts, so a healthy first choice costs one probe.
+    start_errors: Dict[str, str] = {}
+    while include_live_cli and eligible and eligible[0].get("executable"):
+        name = str(eligible[0]["agent"])
+        start_error = probe_start_error(name, str(eligible[0]["executable"]))
+        if not start_error:
+            break
+        skipped[name] = "cannot_start"
+        start_errors[name] = start_error
+        eligible.pop(0)
+
     ranked = [str(item["agent"]) for item in eligible]
     selected = ranked[0] if ranked else None
     earliest_reset = _iso_utc(min(reset_candidates)) if reset_candidates else None
@@ -1269,6 +1311,8 @@ def select_best_agent(
         reason = "no eligible agent available"
         if earliest_reset:
             reason = f"all candidate agents unavailable or rate-limited (earliest reset {earliest_reset})"
+        elif start_errors:
+            reason = "no eligible agent available: " + "; ".join(start_errors.values())
     else:
         top = eligible[0]
         pct = top.get("min_left_pct")
@@ -1286,5 +1330,6 @@ def select_best_agent(
         "reason": reason,
         "earliest_reset": earliest_reset,
         "skipped": skipped,
+        "start_errors": start_errors,
         "budgets": agents_map,
     }
