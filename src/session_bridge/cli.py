@@ -65,10 +65,18 @@ def _print_doctor_summary(res: Dict[str, Any]) -> None:
     print("Clients:")
     for name, info in res["clients"].items():
         hooks = "n/a" if info["hooks"] is None else (",".join(info["hooks"]) or "missing")
+        verdict = info["verdict"]
         print(
             f"  - {name:11s} detected={str(info['detected']):5s} "
-            f"mcp={str(info['mcp']):5s} hooks={hooks:28s} skill={info['skill']}"
+            f"mcp={str(info['mcp']):5s} hooks={hooks:28s} skill={str(info['skill']):5s} "
+            f"verdict={verdict}"
         )
+        if verdict == "incomplete":
+            missing = ", ".join(info["missing"])
+            print(f"    missing: {missing} (run: session-bridge install --clients {name})")
+        elif verdict == "unknown":
+            missing_part = f"; missing: {', '.join(info['missing'])}" if info["missing"] else ""
+            print(f"    could not check all files (permission denied{missing_part})")
 
 
 def _print_uninstall_summary(res: Dict[str, Any]) -> None:
