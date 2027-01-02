@@ -210,79 +210,82 @@ def build_parser() -> argparse.ArgumentParser:
     p_hk.add_argument("mode", choices=["claude", "antigravity", "gemini"])
 
     # Claude Code adapters
-    p_lc = sub.add_parser("list-claude")
+    def described_command(name: str, summary: str) -> argparse.ArgumentParser:
+        return sub.add_parser(name, help=summary, description=summary)
+
+    p_lc = described_command("list-claude", "List recent Claude Code sessions.")
     p_lc.add_argument("--query", default="")
     p_lc.add_argument("--cwd", default="")
     p_lc.add_argument("--all", action="store_true")
     p_lc.add_argument("--limit", type=int, default=25)
 
-    p_rc = sub.add_parser("read-claude")
+    p_rc = described_command("read-claude", "Read messages from a Claude Code session.")
     p_rc.add_argument("session")
     p_rc.add_argument("--mode", default="handoff", choices=["handoff", "recent", "full", "files"])
     p_rc.add_argument("--last", type=int, default=8)
     p_rc.add_argument("--tools", action="store_true")
     p_rc.add_argument("--max-chars", type=int, default=28000)
 
-    p_sc = sub.add_parser("search-claude")
+    p_sc = described_command("search-claude", "Search Claude Code sessions for matching text.")
     p_sc.add_argument("query")
     p_sc.add_argument("--scope", default="active", choices=["active", "history", "recent_transcripts"])
     p_sc.add_argument("--limit", type=int, default=15)
 
     # Antigravity adapters
-    p_la = sub.add_parser("list-agy")
+    p_la = described_command("list-agy", "List recent Antigravity sessions.")
     p_la.add_argument("--query", default="")
     p_la.add_argument("--workspace", default="")
     p_la.add_argument("--limit", type=int, default=20)
     p_la.add_argument("--subagents", action="store_true")
 
-    p_ra = sub.add_parser("read-agy")
+    p_ra = described_command("read-agy", "Read messages from a Antigravity session.")
     p_ra.add_argument("session")
     p_ra.add_argument("--mode", default="handoff", choices=["handoff", "recent", "full", "artifacts"])
     p_ra.add_argument("--last", type=int, default=10)
     p_ra.add_argument("--no-artifacts", action="store_true")
     p_ra.add_argument("--max-chars", type=int, default=28000)
 
-    p_sa = sub.add_parser("search-agy")
+    p_sa = described_command("search-agy", "Search Antigravity sessions for matching text.")
     p_sa.add_argument("query")
     p_sa.add_argument("--limit", type=int, default=15)
 
     # Codex CLI adapters
-    p_lx = sub.add_parser("list-codex")
+    p_lx = described_command("list-codex", "List recent Codex sessions.")
     p_lx.add_argument("--query", default="")
     p_lx.add_argument("--cwd", default="")
     p_lx.add_argument("--limit", type=int, default=25)
 
-    p_rx = sub.add_parser("read-codex")
+    p_rx = described_command("read-codex", "Read messages from a Codex session.")
     p_rx.add_argument("session")
     p_rx.add_argument("--mode", default="handoff", choices=["handoff", "recent", "full", "files"])
     p_rx.add_argument("--last", type=int, default=8)
     p_rx.add_argument("--tools", action="store_true")
     p_rx.add_argument("--max-chars", type=int, default=28000)
 
-    p_sx = sub.add_parser("search-codex")
+    p_sx = described_command("search-codex", "Search Codex sessions for matching text.")
     p_sx.add_argument("query")
     p_sx.add_argument("--scope", default="transcripts", choices=["transcripts", "history"])
     p_sx.add_argument("--limit", type=int, default=15)
 
     # Gemini CLI adapters
-    p_lg = sub.add_parser("list-gemini")
+    p_lg = described_command("list-gemini", "List recent Gemini sessions.")
     p_lg.add_argument("--query", default="")
     p_lg.add_argument("--cwd", default="")
     p_lg.add_argument("--limit", type=int, default=25)
 
-    p_rg = sub.add_parser("read-gemini")
+    p_rg = described_command("read-gemini", "Read messages from a Gemini session.")
     p_rg.add_argument("session")
     p_rg.add_argument("--mode", default="handoff", choices=["handoff", "recent", "full", "files"])
     p_rg.add_argument("--last", type=int, default=8)
     p_rg.add_argument("--tools", action="store_true")
     p_rg.add_argument("--max-chars", type=int, default=28000)
 
-    p_sg = sub.add_parser("search-gemini")
+    p_sg = described_command("search-gemini", "Search Gemini sessions for matching text.")
     p_sg.add_argument("query")
     p_sg.add_argument("--limit", type=int, default=15)
 
     # Ledger & Mailbox
-    p_lu = sub.add_parser("ledger-upsert")
+    p_lu = described_command("ledger-upsert", "Create or update a task in the shared ledger.")
     p_lu.add_argument("slug")
     p_lu.add_argument("--title")
     p_lu.add_argument("--status", choices=list(ledger.VALID_TASK_STATUSES))
@@ -296,13 +299,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_lu.add_argument("--next-step")
     p_lu.add_argument("--updated-by", default="")
 
-    p_ll = sub.add_parser("ledger-list")
+    p_ll = described_command("ledger-list", "List tasks matching the ledger filters.")
     p_ll.add_argument("--status", default="")
     p_ll.add_argument("--ball-with", default="")
     p_ll.add_argument("--slug", default="")
     p_ll.add_argument("--all", action="store_true")
 
-    p_sm = sub.add_parser("send")
+    p_sm = described_command("send", "Send a message to a peer or reply to a message.")
     p_sm.add_argument("--to", default="")
     p_sm.add_argument("--from", dest="sender", required=True)
     p_sm.add_argument("--subject", default="")
@@ -314,7 +317,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_sm.add_argument("--set-status", choices=list(ledger.VALID_TASK_STATUSES))
     p_sm.add_argument("--set-ball", choices=list(ledger.valid_ball_with()))
 
-    p_in = sub.add_parser("inbox")
+    p_in = described_command("inbox", "Read messages from the selected inbox.")
     p_in.add_argument("--target", required=True)
     p_in.add_argument("--session", default="")
     p_in.add_argument("--task", default="")
@@ -325,7 +328,7 @@ def build_parser() -> argparse.ArgumentParser:
     ack_grp.add_argument("--ack", action="store_true", dest="ack_flag", default=None)
     ack_grp.add_argument("--no-ack", action="store_false", dest="ack_flag")
 
-    p_wi = sub.add_parser("wait-inbox")
+    p_wi = described_command("wait-inbox", "Wait for a matching inbox message or a timeout.")
     p_wi.add_argument("--target", required=True)
     p_wi.add_argument("--session", default="")
     p_wi.add_argument("--task", default="")
