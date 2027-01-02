@@ -316,6 +316,27 @@ def test_route_rejects_unknown_priority_before_reading_budgets(monkeypatch, caps
     assert not output.out
 
 
+def test_route_rejects_unknown_exclude_and_normalizes_valid_names(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(quota, "get_agent_budgets", lambda **kw: pytest.fail("unexpected budget probe"))
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["route", "--exclude", "bogus", "--no-live-cli"])
+    assert exc.value.code == 2
+    output = capsys.readouterr()
+    assert "bogus" in output.err
+    assert all(agent in output.err for agent in quota.SUPPORTED_AGENTS)
+    assert not output.out
+
+    snapshot = {
+        "agents": {
+            name: {"agent": name, "installed": True, "status": "available", "min_left_pct": 80.0}
+            for name in quota.SUPPORTED_AGENTS
+        }
+    }
+    res = quota.select_best_agent(exclude=["Claude", "  "], budgets_snapshot=snapshot)
+    assert "claude" not in res["ranked"]
+    assert res["skipped"]["claude"] == "excluded"
+
+
 def test_priority_keeps_env_tolerant_and_normalizes_explicit_names(monkeypatch) -> None:
     monkeypatch.setenv("SESSION_BRIDGE_AGENT_PRIORITY", "retired, Gemini ,codex")
     agents = {
