@@ -930,6 +930,8 @@ def send_message(
     clean_reply_to: Optional[int] = int(reply_to_id) if reply_to_id is not None else None
     if kind not in VALID_MESSAGE_KINDS:
         raise ValueError(f"kind must be one of {VALID_MESSAGE_KINDS}, got {kind!r}")
+    if not body.strip():
+        raise ValueError("body must be non-empty")
     if update_task_status is not None and update_task_status not in VALID_TASK_STATUSES:
         raise ValueError(f"update_task_status must be one of {VALID_TASK_STATUSES}")
     allowed_ball = valid_ball_with()
