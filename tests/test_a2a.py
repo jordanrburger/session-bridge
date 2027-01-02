@@ -476,3 +476,47 @@ def test_stream_rejects_invalid_timeout_before_http(timeout) -> None:
         with pytest.raises(ValueError, match="timeout must be a positive, finite"):
             list(a2a.stream_a2a_message("http://127.0.0.1:9", "Hello", timeout=timeout))
     build_opener.assert_not_called()
+
+
+def test_doorbell_monitor_survives_transient_sqlite_lock(tmp_home, monkeypatch) -> None:
+    import sqlite3
+
+    svc = a2a.A2AService(
+        base_url="http://127.0.0.1:8765",
+        data_dir=tmp_home["data_dir"],
+        home=tmp_home["home"],
+        allow_push=True,
+        stream_timeout=5.0,
+        poll_interval=0.05,
+    )
+    attempts = {"count": 0}
+    fired = threading.Event()
+    calls: List[Dict[str, Any]] = []
+
+    def _flaky_list_tasks(**kwargs: Any) -> Dict[str, Any]:
+        attempts["count"] += 1
+        if attempts["count"] == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return {"tasks": [{"slug": "lock-task", "status": "done", "next_step": "", "updated_at": ""}]}
+
+    def _fake_doorbell(url: str, payload: Dict[str, Any], **kwargs: Any) -> Dict[str, Any]:
+        calls.append({"url": url, "payload": payload})
+        fired.set()
+        return {"status": "delivered", "url": url, "http_status": 200}
+
+    monkeypatch.setattr(ledger, "list_tasks", _flaky_list_tasks)
+    monkeypatch.setattr(a2a, "_load_task_messages", lambda *a, **kw: [])
+    monkeypatch.setattr(a2a, "fire_doorbell", _fake_doorbell)
+
+    try:
+        svc._spawn_doorbell_monitor(
+            task_id="lock-task",
+            last_seen_id=0,
+            url="http://127.0.0.1:9999/hook",
+        )
+        assert fired.wait(timeout=3.0), "Doorbell monitor should retry past transient SQLite lock"
+        assert attempts["count"] >= 2
+        assert len(calls) == 1
+        assert calls[0]["payload"]["taskId"] == "lock-task"
+    finally:
+        svc.close()
