@@ -411,3 +411,28 @@ def test_symmetric_claude_wake_and_send_options(tmp_home, monkeypatch, capsys) -
         data_dir=data_dir,
     )
     assert blocked["status"] == "blocked_by_wake_depth"
+
+
+@pytest.mark.parametrize(
+    ("status", "expected_code"),
+    [
+        ("completed", 0),
+        ("spawned_background", 0),
+        ("dispatched", 0),
+        ("already_live_watcher", 0),
+        ("dry_run", 0),
+        ("error", 1),
+        ("failed", 1),
+        ("timeout", 1),
+        ("rate_limited", 1),
+        ("all_rate_limited", 1),
+        ("no_eligible_agent", 1),
+        ("blocked_by_wake_depth", 1),
+    ],
+)
+def test_cli_wake_exit_code_reflects_status(monkeypatch, capsys, status: str, expected_code: int) -> None:
+    monkeypatch.setattr(wake, "wake_peer", lambda **_kwargs: {"status": status})
+    code = cli.main(["wake", "--target", "antigravity", "--mode", "spawn"])
+    out = json.loads(capsys.readouterr().out)
+    assert out == {"status": status}
+    assert code == expected_code
