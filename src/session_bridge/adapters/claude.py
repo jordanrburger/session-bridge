@@ -12,6 +12,7 @@ from . import (
     format_turns,
     iso_from_ms,
     iso_from_mtime,
+    normalize_filter_text,
     pid_alive,
     summarize_tool_call,
     truncate,
@@ -227,20 +228,20 @@ def list_claude_sessions(
                 "transcript_mb": round(p.stat().st_size / (1024 * 1024), 2),
             })
 
-    q = query.strip().lower()
+    q = normalize_filter_text(query)
     cf = cwd_filter.strip().lower()
     filtered = []
     for s in results:
         if cf and cf not in (s.get("cwd") or "").lower():
             continue
         if q:
-            hay = " ".join([
+            hay = normalize_filter_text(" ".join([
                 s.get("name", ""),
                 s.get("session_id", ""),
                 s.get("cwd", ""),
                 s.get("status", ""),
                 str(s.get("pid") or ""),
-            ]).lower()
+            ]))
             if q not in hay:
                 continue
         filtered.append(s)

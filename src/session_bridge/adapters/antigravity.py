@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .. import paths
-from . import format_turns, iso_from_mtime, parse_uri_path, summarize_tool_call, truncate
+from . import format_turns, iso_from_mtime, normalize_filter_text, parse_uri_path, summarize_tool_call, truncate
 
 USER_REQUEST_RE = re.compile(r"<USER_REQUEST>\s*(.*?)\s*</USER_REQUEST>", re.DOTALL)
 AGY_TAG_STRIP_RE = re.compile(
@@ -150,19 +150,19 @@ def list_antigravity_sessions(
     if not include_subagents:
         results = [r for r in results if not r.get("parent_conversation_id")]
 
-    q = query.strip().lower()
+    q = normalize_filter_text(query)
     wf = workspace_filter.strip().lower()
     filtered = []
     for r in results:
         if wf and not any(wf in w.lower() for w in r.get("workspaces", [])):
             continue
         if q:
-            hay = " ".join([
+            hay = normalize_filter_text(" ".join([
                 r["conversation_id"],
                 r["title"],
                 r["preview"],
                 " ".join(r.get("workspaces", [])),
-            ]).lower()
+            ]))
             if q not in hay:
                 continue
         filtered.append(r)

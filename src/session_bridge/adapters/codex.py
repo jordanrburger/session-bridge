@@ -12,6 +12,7 @@ from . import (
     format_turns,
     iso_from_ms,
     iso_from_mtime,
+    normalize_filter_text,
     summarize_tool_call,
     truncate,
 )
@@ -149,20 +150,20 @@ def list_codex_sessions(
             "transcript_kb": round(p.stat().st_size / 1024, 1),
         })
 
-    q = query.strip().lower()
+    q = normalize_filter_text(query)
     cf = cwd_filter.strip().lower()
     filtered = []
     for s in results:
         if cf and cf not in s["cwd"].lower():
             continue
         if q:
-            hay = " ".join([
+            hay = normalize_filter_text(" ".join([
                 s["session_id"],
                 s["title"],
                 s["cwd"],
                 s["model"],
                 s["git_branch"],
-            ]).lower()
+            ]))
             if q not in hay:
                 continue
         filtered.append(s)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import os
+import re
 from typing import Any, Dict, List, Optional
 from urllib.parse import unquote, urlparse
 
@@ -41,6 +42,11 @@ def iso_to_epoch(iso_str: str) -> float:
 
 
 from .. import paths
+
+
+def normalize_filter_text(text: str) -> str:
+    """Lowercase text and collapse runs of hyphens, underscores, and whitespace."""
+    return re.sub(r"[-_\s]+", " ", text.lower()).strip()
 
 
 def pid_alive(pid: Optional[int]) -> bool:
