@@ -157,7 +157,11 @@ def main() -> int:
             task_id = "a2a-demo-1"
 
             def _post_synthetic_reply() -> None:
-                time.sleep(0.15)
+                deadline = time.monotonic() + 5.0
+                while time.monotonic() < deadline:
+                    if ledger.check_inbox("codex", ack=False, data_dir=data_dir)["messages"]:
+                        break
+                    time.sleep(0.05)
                 ledger.send_message(
                     recipient=f"a2a:{task_id}",
                     sender="codex:demo-worker",
